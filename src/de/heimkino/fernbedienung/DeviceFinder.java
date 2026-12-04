@@ -1,0 +1,117 @@
+package de.heimkino.fernbedienung;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Sucht unterstützte Geräte im Heimnetz:
+ * Fernseher (Google TV: Port 6466, LG webOS: Port 3001), Enigma2-Receiver (OpenWebif auf Port 80),
+ * Sony-Soundbars (Audio Control API auf Port 10000) und den optionalen Heimkino-Dienst (Pi).
+ */
+final class DeviceFinder {
+
+    static final String TV = "tv", RECEIVER = "receiver", SOUNDBAR = "soundbar", PI = "pi";
+
+    static final class Found {
+        final String category, type, ip, name;
+        Found(String category, String type, String ip, String name) {
+            this.category = category; this.type = type; this.ip = ip; this.name = name;
+        }
+    }
+
+    private DeviceFinder() {}
+
+    static List<Found> find(String prefix) {
+        List<String[]> open = NetScan.scan(prefix, new int[]{6466, 3001, 80, 10000}, 500);
+        ExecutorService ex = Executors.newFixedThreadPool(16);
+        List<Future<Found>> fs = new ArrayList<>();
+        for (String[] hit : open) fs.add(ex.submit(() -> identify(hit[0], Integer.parseInt(hit[1]))));
+        List<Found> r = new ArrayList<>();
+        for (Future<Found> f : fs) {
+            try { Found d = f.get(); if (d != null) r.add(d); } catch (Exception ignored) {}
+        }
+        ex.shutdownNow();
+        return r;
+    }
+
+    private static Found identify(String ip, int port) {
+        try {
+            switch (port) {
+                case 6466: {
+                    String name = "Google TV";
+                    try {
+                        Matcher m = Pattern.compile("<friendlyName>([^<]+)</friendlyName>")
+                                .matcher(http("http://" + ip + ":8008/ssdp/device-desc.xml", null));
+                        if (m.find()) name = m.group(1).trim();
+                    } catch (Exception ignored) {}
+                    return new Found(TV, "androidtv", ip, name + " (Google TV)");
+                }
+                case 3001:
+                    return new Found(TV, "webos", ip, T.t("LG-Fernseher") + " (webOS)");
+                case 80: {
+                    try {
+                        Map<String, Object> about = Json.obj(Json.parse(http("http://" + ip + "/api/about", null)));
+                        Map<String, Object> info = Json.obj(about.get("info"));
+                        if (!info.isEmpty()) {
+                            String n = (Json.str(info, "brand") + " " + Json.str(info, "model")).trim();
+                            return new Found(RECEIVER, "enigma2", ip, (n.isEmpty() ? T.t("Enigma2-Receiver") : n) + " (Enigma2)");
+                        }
+                    } catch (Exception ignored) {}
+                    try {
+                        Map<String, Object> st = Json.obj(Json.parse(http("http://" + ip + "/heimkino/status", null)));
+                        if (st.containsKey("off_at")) return new Found(PI, "heimkino", ip, T.t("Heimkino-Dienst (Timer, Alexa)"));
+                    } catch (Exception ignored) {}
+                    return null;
+                }
+                case 10000: {
+                    String body = Json.write(Json.map("id", 1, "method", "getSystemInformation", "params", new ArrayList<>(), "version", "1.4"));
+                    Map<String, Object> r = Json.obj(Json.parse(http("http://" + ip + ":10000/sony/system", body)));
+                    Object res = r.get("result");
+                    if (res instanceof List && !((List<?>) res).isEmpty()) {
+                        String model = Json.str(Json.obj(((List<?>) res).get(0)), "model");
+                        return new Found(SOUNDBAR, "sony", ip, "Sony " + (model.isEmpty() ? "Soundbar" : model));
+                    }
+                    return null;
+                }
+                default:
+                    return null;
+            }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String http(String url, String postJson) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(1500);
+        c.setReadTimeout(2500);
+        c.setRequestProperty("Connection", "close");
+        if (postJson != null) {
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            try (OutputStream o = c.getOutputStream()) { o.write(postJson.getBytes(StandardCharsets.UTF_8)); }
+        }
+        try (InputStream in = c.getInputStream()) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0 && b.size() < 200000) b.write(buf, 0, n);
+            return new String(b.toByteArray(), StandardCharsets.UTF_8);
+        } finally {
+            c.disconnect();
+        }
+    }
+}

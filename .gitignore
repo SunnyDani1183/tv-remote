@@ -1,0 +1,24 @@
+# Bau-Ergebnisse
+build/
+.gradle/
+*.apk
+*.aab
+
+# Lokale Pfade und Geheimnisse – niemals veröffentlichen
+local.properties
+keystore.properties
+keys/
+*.p12
+*.jks
+*.keystore
+
+*.idsig
+
+# Nur für das eigene Heimnetz (enthält Adressen/Pfade): nicht veröffentlichen
+pctest/
+pi/
+build.ps1
+
+# IDE
+.idea/
+*.iml

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fernbedienung: Gehäuse mit Steuerkreuz und zwei Tasten (108dp Raster, sichtbare Zone 66dp) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M43,28 h22 a7,7 0 0 1 7,7 v38 a7,7 0 0 1 -7,7 h-22 a7,7 0 0 1 -7,-7 v-38 a7,7 0 0 1 7,-7 z" />
+    <path android:fillColor="#2B5FD9"
+        android:pathData="M54,36 a9,9 0 1 1 0,18 a9,9 0 1 1 0,-18 z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,41.5 a3.5,3.5 0 1 1 0,7 a3.5,3.5 0 1 1 0,-7 z" />
+    <path android:fillColor="#2B5FD9"
+        android:pathData="M45,61 h6 v5 h-6 z M57,61 h6 v5 h-6 z M45,70 h6 v5 h-6 z M57,70 h6 v5 h-6 z" />
+</vector>

@@ -1,0 +1,60 @@
+// Fernbedienung / TV Remote – Gradle-Build (APK und App-Bundle für den Play Store)
+plugins {
+    id 'com.android.application' version '9.5.3'
+}
+
+// Signatur-Angaben aus keystore.properties (nicht ins Repository!), sonst unsigniert
+def keyProps = new Properties()
+def keyFile = rootProject.file('keystore.properties')
+if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+
+android {
+    namespace = 'de.heimkino.fernbedienung'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'de.heimkino.fernbedienung'
+        minSdk = 30
+        targetSdk = 36
+        versionCode = 13
+        versionName = '2.5'
+    }
+
+    // Bisheriger Aufbau: Quellen in src/, Ressourcen in res/, Manifest im Projektordner
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (keyFile.exists()) {
+                storeFile = rootProject.file(keyProps['storeFile'])
+                storePassword = keyProps['storePassword']
+                keyAlias = keyProps['keyAlias']
+                keyPassword = keyProps['keyPassword']
+                storeType = 'pkcs12'
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            if (keyFile.exists()) signingConfig = signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+}
