@@ -127,6 +127,7 @@ public class MainActivity extends Activity {
         setContentView(buildRoot());
         showPage(prefs.getInt("tab", 0));
         migrateTvList();
+        migrateRooms();
         applyConfig();
         if (!prefs.getBoolean("setup_done", false)) ui.post(() -> showDeviceSetup(true));
     }
@@ -1172,10 +1173,32 @@ public class MainActivity extends Activity {
 
     private void saveTvList(List<Map<String, Object>> l) { prefs.edit().putString("tvs", Json.write(l)).apply(); }
 
+    /** Macht einen Fernseher aktiv – samt „seinen“ Geräten (Receiver, Soundbar, Timer-Dienst). */
     private void activateTv(Map<String, Object> t) {
-        prefs.edit().putString("tv_type", t == null ? "" : Json.str(t, "type"))
+        SharedPreferences.Editor e = prefs.edit()
+                .putString("tv_type", t == null ? "" : Json.str(t, "type"))
                 .putString("tv_ip", t == null ? "" : Json.str(t, "ip"))
-                .putString("tv_name", t == null ? "" : Json.str(t, "name")).apply();
+                .putString("tv_name", t == null ? "" : Json.str(t, "name"));
+        if (t != null) {
+            e.putString("rx_ip", Json.str(t, "rx")).putString("sb_ip", Json.str(t, "sb")).putString("pi_ip", Json.str(t, "pi"));
+        }
+        e.apply();
+    }
+
+    /** Bis v2.5 galten Receiver/Soundbar/Timer für alle Fernseher: dem aktiven Fernseher zuordnen, den anderen keine. */
+    private void migrateRooms() {
+        List<Map<String, Object>> l = tvList();
+        boolean changed = false;
+        String active = prefs.getString("tv_ip", "");
+        for (Map<String, Object> t : l) {
+            if (t.containsKey("rx")) continue;
+            boolean mine = Json.str(t, "ip").equals(active);
+            t.put("rx", mine ? prefs.getString("rx_ip", "") : "");
+            t.put("sb", mine ? prefs.getString("sb_ip", "") : "");
+            t.put("pi", mine ? prefs.getString("pi_ip", "") : "");
+            changed = true;
+        }
+        if (changed) saveTvList(l);
     }
 
     /** Ältere Versionen kannten nur einen Fernseher (tv_type/tv_ip): in die Liste übernehmen. */
@@ -1221,14 +1244,10 @@ public class MainActivity extends Activity {
                 .setSingleChoiceItems(names, active, (d, w) -> {
                     d.dismiss();
                     if (Json.str(l.get(w), "ip").equals(prefs.getString("tv_ip", ""))) return;
-                    activateTv(l.get(w));
-                    TvDriver t = tv;
-                    tv = null;
-                    if (t != null) tvIo.execute(t::disconnect);
+                    activateTv(l.get(w));   // bringt Receiver, Soundbar und Timer dieses Fernsehers mit
                     tvOn = true;
                     tvMuted = false;
-                    ui.removeCallbacks(reconnect);
-                    ui.postDelayed(reconnect, 300);
+                    reloadDevices();
                 })
                 .setNegativeButton(T.t("Abbrechen"), null)
                 .show();
@@ -1478,8 +1497,8 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Geräte einrichten: sucht im Heimnetz nach Fernseher, Receiver, Soundbar und Heimkino-Dienst.
-     * Pro Kategorie wählt man ein gefundenes Gerät, „keins“ oder eine Adresse von Hand.
+     * Geräte einrichten in „Räumen“: Jeder Fernseher bekommt seine eigenen Geräte (Receiver, Soundbar,
+     * Timer-Dienst). Wechselt man oben den Fernseher, wechseln diese mit. Ohne Fernseher gelten die Geräte allein.
      */
     private void showDeviceSetup(boolean firstStart) {
         android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
@@ -1508,42 +1527,35 @@ public class MainActivity extends Activity {
         status.setPadding(dp(8), dp(4), dp(8), dp(4));
         p.addView(status);
 
-        String[][] cats = {
-                {DeviceFinder.TV, T.t("Fernseher"), "tv_ip"},
-                {DeviceFinder.RECEIVER, T.t("Sat-Receiver"), "rx_ip"},
-                {DeviceFinder.SOUNDBAR, "Soundbar", "sb_ip"},
-                {DeviceFinder.PI, T.t("Heimkino-Dienst (Timer, Alexa)"), "pi_ip"}};
-        final Map<String, android.widget.RadioGroup> groups = new HashMap<>();
-        final Map<String, EditText> manual = new HashMap<>();
-        final LinearLayout[] tvBox = new LinearLayout[1];
-        for (String[] c : cats) {
-            if (c[0].equals(DeviceFinder.TV)) {
-                p.addView(label(T.t("Fernseher (mehrere möglich)")));
-                LinearLayout box = new LinearLayout(this);
-                box.setOrientation(LinearLayout.VERTICAL);
-                box.setPadding(dp(8), 0, dp(8), 0);
-                tvBox[0] = box;
-                p.addView(box);
-                fillTvChecks(box, new ArrayList<>());
-                continue;
-            }
-            p.addView(label(c[1]));
-            android.widget.RadioGroup g = new android.widget.RadioGroup(this);
-            g.setPadding(dp(8), 0, dp(8), 0);
-            groups.put(c[0], g);
-            p.addView(g);
-            EditText ip = new EditText(this);
-            ip.setHint(T.t("IP-Adresse, z. B. 192.168.0.50"));
-            ip.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-            ip.setTextColor(TXT);
-            ip.setHintTextColor(SUB);
-            ip.setText(prefs.getString(c[2], ""));
-            manual.put(c[0], ip);
-            fillSetupGroup(g, c[0], new ArrayList<>(), ip);
-            LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(-1, -2);
-            il.setMargins(dp(40), 0, dp(8), 0);
-            p.addView(ip, il);
-        }
+        // Fernseher zum Ankreuzen
+        p.addView(label(T.t("Fernseher (mehrere möglich)")));
+        final LinearLayout tvBox = new LinearLayout(this);
+        tvBox.setOrientation(LinearLayout.VERTICAL);
+        tvBox.setPadding(dp(8), 0, dp(8), 0);
+        p.addView(tvBox);
+
+        // Geräte pro Fernseher
+        p.addView(label(T.t("Geräte pro Fernseher")));
+        TextView roomHint = text(T.t("Receiver, Soundbar und Timer gehören jeweils zu einem Fernseher. Wechselst du oben den Fernseher, wechseln sie mit."), 13, SUB);
+        roomHint.setPadding(dp(8), 0, dp(8), dp(4));
+        p.addView(roomHint);
+        final LinearLayout roomsBox = new LinearLayout(this);
+        roomsBox.setOrientation(LinearLayout.VERTICAL);
+        roomsBox.setPadding(dp(8), 0, dp(8), dp(8));
+        p.addView(roomsBox);
+
+        // Bisherige Zuordnung: Schlüssel = TV-Adresse ("" = ohne Fernseher), Wert = {Receiver, Soundbar, Timer}
+        final List<DeviceFinder.Found> found = new ArrayList<>();
+        final Map<String, String[]> assign = new HashMap<>();
+        for (Map<String, Object> t : tvList())
+            assign.put(Json.str(t, "ip"), new String[]{Json.str(t, "rx"), Json.str(t, "sb"), Json.str(t, "pi")});
+        if (tvList().isEmpty())
+            assign.put("", new String[]{prefs.getString("rx_ip", ""), prefs.getString("sb_ip", ""), prefs.getString("pi_ip", "")});
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] = () -> buildRooms(roomsBox, tvBox, found, assign, rebuild[0]);
+        fillTvChecks(tvBox, new ArrayList<>(), rebuild[0]);
+        rebuild[0].run();
 
         TextView save = key(T.t("Speichern"), 16, null, false);
         save.setTextColor(0xFFFFFFFF);
@@ -1558,17 +1570,17 @@ public class MainActivity extends Activity {
             status.setText(T.t("Suche in ") + prefix + T.t("0/24 … (ca. 10 Sekunden)"));
             search.setEnabled(false);
             net.execute(() -> {
-                List<DeviceFinder.Found> found = DeviceFinder.find(prefix);
+                List<DeviceFinder.Found> result = DeviceFinder.find(prefix);
                 ui.post(() -> {
                     search.setEnabled(true);
-                    status.setText(found.isEmpty() ? T.t("Nichts gefunden. Sind die Geräte eingeschaltet und im selben WLAN?")
-                            : found.size() + T.t(" Gerät(e) gefunden."));
-                    for (String[] c : cats) {
-                        List<DeviceFinder.Found> mine = new ArrayList<>();
-                        for (DeviceFinder.Found f : found) if (f.category.equals(c[0])) mine.add(f);
-                        if (c[0].equals(DeviceFinder.TV)) fillTvChecks(tvBox[0], mine);
-                        else fillSetupGroup(groups.get(c[0]), c[0], mine, manual.get(c[0]));
-                    }
+                    status.setText(result.isEmpty() ? T.t("Nichts gefunden. Sind die Geräte eingeschaltet und im selben WLAN?")
+                            : result.size() + T.t(" Gerät(e) gefunden."));
+                    found.clear();
+                    found.addAll(result);
+                    List<DeviceFinder.Found> tvs = new ArrayList<>();
+                    for (DeviceFinder.Found f : result) if (f.category.equals(DeviceFinder.TV)) tvs.add(f);
+                    fillTvChecks(tvBox, tvs, rebuild[0]);
+                    rebuild[0].run();
                 });
             });
         };
@@ -1578,17 +1590,8 @@ public class MainActivity extends Activity {
             d.dismiss();
         });
         save.setOnClickListener(v -> {
-            saveTvChecks(tvBox[0]);
-            SharedPreferences.Editor e = prefs.edit();
-            for (String[] c : cats) {
-                if (c[0].equals(DeviceFinder.TV)) continue;
-                android.widget.RadioGroup g = groups.get(c[0]);
-                View sel = g.findViewById(g.getCheckedRadioButtonId());
-                String[] choice = sel == null ? new String[]{"", ""} : (String[]) sel.getTag();   // {typ, ip}
-                String ip = "manual".equals(choice[1]) ? manual.get(c[0]).getText().toString().trim() : choice[1];
-                e.putString(c[2], ip);
-            }
-            e.putBoolean("setup_done", true).apply();
+            saveRooms(tvBox, assign);
+            prefs.edit().putBoolean("setup_done", true).apply();
             d.dismiss();
             reloadDevices();
         });
@@ -1607,7 +1610,11 @@ public class MainActivity extends Activity {
     }
 
     /** Fernseher zum Ankreuzen: gefundene, bereits eingerichtete und je Art „von Hand“. Tag = {typ, ip|manual, name}. */
-    private void fillTvChecks(LinearLayout box, List<DeviceFinder.Found> found) {
+    private void fillTvChecks(LinearLayout box, List<DeviceFinder.Found> found, Runnable onChange) {
+        // Bisher angekreuzte (auch von Hand eingegebene) Fernseher beim Neuaufbau erhalten
+        Set<String> wasChecked = new HashSet<>();
+        for (String[] t : checkedTvs(box)) wasChecked.add(t[1]);
+        boolean firstBuild = box.getChildCount() == 0;
         box.removeAllViews();
         List<Map<String, Object>> current = tvList();
         Set<String> currentIps = new HashSet<>();
@@ -1615,16 +1622,18 @@ public class MainActivity extends Activity {
         Set<String> shown = new HashSet<>();
         for (DeviceFinder.Found f : found) {
             String name = shortTvName(f.name);
-            box.addView(tvCheck(name + "  ·  " + f.ip, new String[]{f.type, f.ip, name}, currentIps.contains(f.ip)));
+            boolean on = firstBuild ? currentIps.contains(f.ip) : (wasChecked.contains(f.ip) || currentIps.contains(f.ip));
+            box.addView(tvCheck(name + "  ·  " + f.ip, new String[]{f.type, f.ip, name}, on, onChange));
             shown.add(f.ip);
         }
         for (Map<String, Object> t : current) {
             String ip = Json.str(t, "ip");
             if (shown.contains(ip)) continue;
-            box.addView(tvCheck(Json.str(t, "name") + "  ·  " + ip, new String[]{Json.str(t, "type"), ip, Json.str(t, "name")}, true));
+            boolean on = firstBuild || wasChecked.contains(ip);
+            box.addView(tvCheck(Json.str(t, "name") + "  ·  " + ip, new String[]{Json.str(t, "type"), ip, Json.str(t, "name")}, on, onChange));
         }
         for (String[] m : new String[][]{{"androidtv", "Google TV"}, {"webos", "LG"}}) {
-            box.addView(tvCheck(m[1] + T.t(", Adresse von Hand:"), new String[]{m[0], "manual", m[1]}, false));
+            box.addView(tvCheck(m[1] + T.t(", Adresse von Hand:"), new String[]{m[0], "manual", m[1]}, false, onChange));
             EditText ip = new EditText(this);
             ip.setHint(T.t("IP-Adresse, z. B. 192.168.0.50"));
             ip.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -1636,7 +1645,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private android.widget.CheckBox tvCheck(String label, String[] tag, boolean checked) {
+    private android.widget.CheckBox tvCheck(String label, String[] tag, boolean checked, Runnable onChange) {
         android.widget.CheckBox c = new android.widget.CheckBox(this);
         c.setText(label);
         c.setTextColor(TXT);
@@ -1645,77 +1654,142 @@ public class MainActivity extends Activity {
         c.setPadding(dp(6), dp(8), dp(6), dp(8));
         c.setTag(tag);
         c.setChecked(checked);
+        c.setOnCheckedChangeListener((b, on) -> onChange.run());
         return c;
     }
 
-    /** Angekreuzte Fernseher speichern; der bisher aktive bleibt aktiv, sonst der erste. */
-    private void saveTvChecks(LinearLayout box) {
-        List<Map<String, Object>> l = new ArrayList<>();
-        Set<String> ips = new HashSet<>();
+    /** Angekreuzte Fernseher: {Schlüssel für die Zuordnung, Adresse (bei Hand-Eingabe „manual:typ“), Name, Typ}. */
+    private List<String[]> checkedTvs(LinearLayout box) {
+        List<String[]> r = new ArrayList<>();
         for (int i = 0; i < box.getChildCount(); i++) {
             View v = box.getChildAt(i);
             if (!(v instanceof android.widget.CheckBox) || !((android.widget.CheckBox) v).isChecked()) continue;
             String[] tag = (String[]) v.getTag();
-            String ip = tag[1], name = tag[2];
-            if ("manual".equals(ip)) {
-                ip = ((EditText) box.getChildAt(i + 1)).getText().toString().trim();
-                name = tag[2] + " " + ip;
+            if ("manual".equals(tag[1])) {
+                String ip = ((EditText) box.getChildAt(i + 1)).getText().toString().trim();
+                r.add(new String[]{"manual:" + tag[0], ip, ip.isEmpty() ? tag[2] : tag[2] + " " + ip, tag[0]});
+            } else {
+                r.add(new String[]{tag[1], tag[1], tag[2], tag[0]});
             }
-            if (ip.isEmpty() || !ips.add(ip)) continue;
-            l.add(Json.map("type", tag[0], "ip", ip, "name", name));
+        }
+        return r;
+    }
+
+    /** Baut pro angekreuztem Fernseher die Auswahl für Receiver, Soundbar und Timer-Dienst. */
+    private void buildRooms(LinearLayout roomsBox, LinearLayout tvBox, List<DeviceFinder.Found> found,
+                            Map<String, String[]> assign, Runnable rebuild) {
+        roomsBox.removeAllViews();
+        List<String[]> tvs = checkedTvs(tvBox);
+        if (tvs.isEmpty()) tvs.add(new String[]{"", "", T.t("Ohne Fernseher"), ""});
+        // Neuer Fernseher ohne bisherige Geräte: Hat noch kein Raum Geräte, das Gefundene vorschlagen
+        boolean anyAssigned = false;
+        for (String[] t : tvs) {
+            String[] a = assign.get(t[0]);
+            if (a != null && (!a[0].isEmpty() || !a[1].isEmpty() || !a[2].isEmpty())) anyAssigned = true;
+        }
+        for (String[] t : tvs) {
+            String[] a = assign.get(t[0]);
+            if (a == null) {
+                a = new String[]{"", "", ""};
+                if (!anyAssigned) {
+                    a[0] = firstFound(found, DeviceFinder.RECEIVER);
+                    a[1] = firstFound(found, DeviceFinder.SOUNDBAR);
+                    a[2] = firstFound(found, DeviceFinder.PI);
+                    anyAssigned = true;
+                }
+                assign.put(t[0], a);
+            }
+            TextView head = text(t[2], 16, TXT);
+            head.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            head.setPadding(dp(4), dp(12), dp(4), dp(2));
+            roomsBox.addView(head);
+            roomsBox.addView(roomRow(T.t("Receiver"), DeviceFinder.RECEIVER, a, 0, found, rebuild));
+            roomsBox.addView(roomRow("Soundbar", DeviceFinder.SOUNDBAR, a, 1, found, rebuild));
+            roomsBox.addView(roomRow(T.t("Timer-Dienst"), DeviceFinder.PI, a, 2, found, rebuild));
+        }
+    }
+
+    private static String firstFound(List<DeviceFinder.Found> found, String cat) {
+        for (DeviceFinder.Found f : found) if (f.category.equals(cat)) return f.ip;
+        return "";
+    }
+
+    /** Eine Zeile „Receiver: [Auswahl]“. Auswahl: Keins, Gefundenes, bisherige Adresse, „Adresse eingeben …“. */
+    private View roomRow(String name, String cat, String[] a, int idx, List<DeviceFinder.Found> found, Runnable rebuild) {
+        final List<String> values = new ArrayList<>();
+        final List<String> labels = new ArrayList<>();
+        values.add("");
+        labels.add(T.t("Keins"));
+        Set<String> seen = new HashSet<>();
+        for (DeviceFinder.Found f : found) {
+            if (!f.category.equals(cat) || !seen.add(f.ip)) continue;
+            values.add(f.ip);
+            labels.add(f.name + "  ·  " + f.ip);
+        }
+        if (!a[idx].isEmpty() && !seen.contains(a[idx])) {
+            values.add(a[idx]);
+            labels.add(a[idx]);
+        }
+        values.add("?");
+        labels.add(T.t("Adresse eingeben …"));
+
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        TextView n = text(name, 14, SUB);
+        r.addView(n, new LinearLayout.LayoutParams(dp(96), -2));
+        Spinner s = new Spinner(this, Spinner.MODE_DROPDOWN);
+        s.setBackground(round(CARD, dp(12)));
+        s.setPopupBackgroundDrawable(round(CARD, dp(12)));
+        s.setAdapter(new DarkAdapter(labels));
+        int sel = Math.max(0, values.indexOf(a[idx]));
+        s.setSelection(sel);
+        s.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                if (!"?".equals(values.get(pos))) { a[idx] = values.get(pos); return; }
+                EditText ip = new EditText(MainActivity.this);
+                ip.setHint(T.t("IP-Adresse, z. B. 192.168.0.50"));
+                ip.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+                new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle(name + ": " + T.t("IP-Adresse"))
+                        .setView(ip)
+                        .setPositiveButton("OK", (dd, w) -> {
+                            String v = ip.getText().toString().trim();
+                            if (!v.isEmpty()) a[idx] = v;
+                            rebuild.run();
+                        })
+                        .setNegativeButton(T.t("Abbrechen"), (dd, w) -> rebuild.run())
+                        .setOnCancelListener(dd -> rebuild.run())
+                        .show();
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        r.addView(s, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        r.setPadding(0, dp(3), 0, dp(3));
+        return r;
+    }
+
+    /** Speichert die Fernseher samt ihrer Geräte; der bisher aktive bleibt aktiv, sonst der erste. */
+    private void saveRooms(LinearLayout tvBox, Map<String, String[]> assign) {
+        List<Map<String, Object>> l = new ArrayList<>();
+        Set<String> ips = new HashSet<>();
+        for (String[] t : checkedTvs(tvBox)) {
+            if (t[1].isEmpty() || !ips.add(t[1])) continue;
+            String[] a = assign.get(t[0]);
+            if (a == null) a = new String[]{"", "", ""};
+            l.add(Json.map("type", t[3], "ip", t[1], "name", t[2], "rx", a[0], "sb", a[1], "pi", a[2]));
         }
         saveTvList(l);
+        if (l.isEmpty()) {
+            String[] a = assign.get("");
+            if (a == null) a = new String[]{"", "", ""};
+            activateTv(null);
+            prefs.edit().putString("rx_ip", a[0]).putString("sb_ip", a[1]).putString("pi_ip", a[2]).apply();
+            return;
+        }
         Map<String, Object> active = null;
         for (Map<String, Object> t : l) if (Json.str(t, "ip").equals(prefs.getString("tv_ip", ""))) active = t;
-        if (active == null && !l.isEmpty()) active = l.get(0);
+        if (active == null) active = l.get(0);
         activateTv(active);
-    }
-
-    /** Füllt eine Auswahlgruppe: gefundene Geräte, „keins“ und „Adresse von Hand“. Tag = {typ, ip}. */
-    private void fillSetupGroup(android.widget.RadioGroup g, String cat, List<DeviceFinder.Found> found, EditText manualIp) {
-        g.removeAllViews();
-        String key = cat.equals(DeviceFinder.TV) ? "tv_ip" : cat.equals(DeviceFinder.RECEIVER) ? "rx_ip"
-                : cat.equals(DeviceFinder.SOUNDBAR) ? "sb_ip" : "pi_ip";
-        String current = prefs.getString(key, "");
-        String currentType = prefs.getString("tv_type", "");
-        int checked = -1;
-        for (DeviceFinder.Found f : found) {
-            android.widget.RadioButton r = setupRadio(f.name + "  ·  " + f.ip, new String[]{f.type, f.ip});
-            g.addView(r);
-            if (f.ip.equals(current) && (!cat.equals(DeviceFinder.TV) || currentType.isEmpty() || f.type.equals(currentType))) checked = r.getId();
-        }
-        android.widget.RadioButton none = setupRadio(T.t("Keins"), new String[]{"", ""});
-        g.addView(none);
-        // Von Hand: beim Fernseher je Art eine Möglichkeit
-        List<android.widget.RadioButton> manualRadios = new ArrayList<>();
-        if (cat.equals(DeviceFinder.TV)) {
-            manualRadios.add(setupRadio(T.t("Google TV, Adresse von Hand:"), new String[]{"androidtv", "manual"}));
-            manualRadios.add(setupRadio(T.t("LG webOS, Adresse von Hand:"), new String[]{"webos", "manual"}));
-        } else {
-            String type = cat.equals(DeviceFinder.RECEIVER) ? "enigma2" : cat.equals(DeviceFinder.SOUNDBAR) ? "sony" : "heimkino";
-            manualRadios.add(setupRadio(T.t("Adresse von Hand:"), new String[]{type, "manual"}));
-        }
-        for (android.widget.RadioButton r : manualRadios) g.addView(r);
-        if (checked == -1) {
-            if (current.isEmpty()) checked = none.getId();
-            else {
-                manualIp.setText(current);
-                checked = manualRadios.get(cat.equals(DeviceFinder.TV) && "webos".equals(currentType) ? 1 : 0).getId();
-            }
-        }
-        g.check(checked);
-    }
-
-    private android.widget.RadioButton setupRadio(String label, String[] tag) {
-        android.widget.RadioButton r = new android.widget.RadioButton(this);
-        r.setId(View.generateViewId());
-        r.setText(label);
-        r.setTextColor(TXT);
-        r.setTextSize(15);
-        r.setButtonTintList(ColorStateList.valueOf(ACCENT));
-        r.setPadding(dp(6), dp(8), dp(6), dp(8));
-        r.setTag(tag);
-        return r;
     }
 
     /** Nach Änderung der Geräte: Verbindungen neu aufbauen, Oberfläche anpassen. */

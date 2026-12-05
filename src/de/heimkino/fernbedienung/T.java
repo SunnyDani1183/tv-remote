@@ -194,6 +194,14 @@ public final class T {
         e("LG webOS, Adresse von Hand:", "LG webOS, enter address:");
         e("Adresse von Hand:", "Enter address:");
 
+        e("Geräte pro Fernseher", "Devices per TV");
+        e("Receiver, Soundbar und Timer gehören jeweils zu einem Fernseher. Wechselst du oben den Fernseher, wechseln sie mit.",
+                "Receiver, soundbar and timer each belong to one TV. When you switch the TV at the top, they switch with it.");
+        e("Ohne Fernseher", "Without TV");
+        e("Timer-Dienst", "Timer service");
+        e("Adresse eingeben …", "Enter address …");
+        e("IP-Adresse", "IP address");
+
         // ---- Gerätenamen aus der Suche
         e("LG-Fernseher", "LG TV");
         e("Enigma2-Receiver", "Enigma2 receiver");

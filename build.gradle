@@ -16,8 +16,8 @@ android {
         applicationId = 'de.heimkino.fernbedienung'
         minSdk = 30
         targetSdk = 36
-        versionCode = 13
-        versionName = '2.5'
+        versionCode = 14
+        versionName = '2.6'
     }
 
     // Bisheriger Aufbau: Quellen in src/, Ressourcen in res/, Manifest im Projektordner
