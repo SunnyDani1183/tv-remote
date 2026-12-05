@@ -21,7 +21,7 @@ Alles in diesem Ordner (`store\`):
 ## 2. „App einrichten“ (Dashboard, Abschnitt „Informationen zur App angeben“)
 | Punkt | Antwort |
 |---|---|
-| **Datenschutzerklärung** | Braucht eine **öffentlich erreichbare** URL. Das Repo ist noch privat, deshalb klären wir das vorher (siehe unten). |
+| **Datenschutzerklärung** | `https://github.com/SunnyDani1183/tv-remote/blob/main/PRIVACY.md` |
 | **App-Zugriff** | „Alle oder einige Funktionen sind eingeschränkt“ → Anleitung hinzufügen: Name „Demo-Modus“, Text: *Die App steuert Geräte im lokalen Netz. Ohne solche Geräte auf dem ersten Bildschirm „Ohne eigene Geräte: Demo ansehen“ (EN: „No devices? Try the demo“) antippen. Dann sind alle Funktionen mit simulierten Geräten nutzbar. Kein Login nötig.* |
 | **Anzeigen** | Nein, keine Werbung |
 | **Einstufung des Inhalts** | Fragebogen: Kategorie „Alle anderen App-Typen“ → überall **Nein** → ergibt USK 0 / PEGI 3 |
