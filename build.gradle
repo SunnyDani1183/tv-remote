@@ -13,11 +13,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = 'de.heimkino.fernbedienung'
+        // Dauerhafte App-Kennung im Play Store (nach dem ersten Upload nicht mehr änderbar)
+        applicationId = 'io.github.sunnydani1183.tvremote'
         minSdk = 30
         targetSdk = 36
-        versionCode = 15
-        versionName = '2.7'
+        versionCode = 16
+        versionName = '2.8'
     }
 
     // Bisheriger Aufbau: Quellen in src/, Ressourcen in res/, Manifest im Projektordner
