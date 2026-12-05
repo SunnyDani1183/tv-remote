@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Zugriff auf den Enigma2-Receiver (SF8008) über die OpenWebif-API. */
-final class OpenWebif {
+class OpenWebif {
 
     // Enigma2-Tastencodes (Linux input codes)
     static final int UP = 103, DOWN = 108, LEFT = 105, RIGHT = 106, OK = 352, EXIT = 174, MENU = 139,

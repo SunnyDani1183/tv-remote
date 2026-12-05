@@ -202,6 +202,14 @@ public final class T {
         e("Adresse eingeben …", "Enter address …");
         e("IP-Adresse", "IP address");
 
+        // ---- Demo-Modus
+        e("Ohne eigene Geräte: Demo ansehen", "No devices? Try the demo");
+        e("Demo-Modus: Alle Geräte sind nur simuliert.", "Demo mode: all devices are simulated.");
+        e("Demo-Fernseher", "Demo TV");
+        e("Im Demo-Modus gibt es nur den Demo-Fernseher.", "In demo mode there is only the demo TV.");
+        e("Demo beenden", "End demo");
+        e("Favoriten (Demo)", "Favourites (demo)");
+
         // ---- Gerätenamen aus der Suche
         e("LG-Fernseher", "LG TV");
         e("Enigma2-Receiver", "Enigma2 receiver");

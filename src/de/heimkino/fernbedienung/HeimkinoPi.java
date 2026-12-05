@@ -10,7 +10,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /** Heimkino-Dienst auf dem Pi: Ausschalt-Timer und „Alles aus“. */
-final class HeimkinoPi {
+class HeimkinoPi {
 
     static final class Status {
         long offAt;          // 0 = kein Timer

@@ -117,9 +117,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("einstellungen", MODE_PRIVATE);
-        rx = new OpenWebif(prefs.getString("rx_ip", ""));
-        sony = new SonyAudio(prefs.getString("sb_ip", ""));
-        pi = new HeimkinoPi(prefs.getString("pi_ip", ""));
+        createDevices();
         getWindow().getDecorView().setBackgroundColor(BG);
         WindowInsetsController ic = getWindow().getInsetsController();
         if (ic != null) ic.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
@@ -156,8 +154,8 @@ public class MainActivity extends Activity {
     private void connectTv() {
         if (!started || tvThreadAlive) return;
         tvThreadAlive = true;
-        final String type = prefs.getString("tv_type", "");
-        final String host = prefs.getString("tv_ip", "");
+        final String type = demo() ? "demo" : prefs.getString("tv_type", "");
+        final String host = demo() ? "demo" : prefs.getString("tv_ip", "");
         if (type.isEmpty() || host.isEmpty()) {
             tvThreadAlive = false;
             setStatus(tvDot, tvStatus, SUB, T.t("Fernseher: nicht eingerichtet (⚙)"));
@@ -167,7 +165,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 if (tv == null || !host.equals(tvHost) || !type.equals(tvType)) {
-                    tv = "webos".equals(type)
+                    tv = "demo".equals(type) ? new Demo.Tv() : "webos".equals(type)
                             ? new WebOsDriver(host, prefs.getString("webos_key_" + host, ""))
                             : new AndroidTvDriver(host, ClientCert.open(getFilesDir()), ClientCert.PW);
                     tvHost = host;
@@ -1155,7 +1153,7 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ Eingerichtete Geräte
 
-    private final List<View> rxOnly = new ArrayList<>(), sbOnly = new ArrayList<>(), piOnly = new ArrayList<>();
+    private final List<View> rxOnly = new ArrayList<>(), sbOnly = new ArrayList<>(), piOnly = new ArrayList<>(), demoOnly = new ArrayList<>();
     private TextView capVol, capProg;
 
     private <T extends View> T only(List<View> group, T v) { group.add(v); return v; }
@@ -1232,6 +1230,7 @@ public class MainActivity extends Activity {
     /** Fernseher-Auswahl (Tipp auf die Fernseher-Zeile oben). */
     private void showTvChooser() {
         List<Map<String, Object>> l = tvList();
+        if (demo()) { toast(T.t("Im Demo-Modus gibt es nur den Demo-Fernseher.")); return; }
         if (l.size() < 2) { if (l.isEmpty()) showDeviceSetup(false); return; }
         String[] names = new String[l.size()];
         int active = 0;
@@ -1253,15 +1252,33 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    private boolean hasRx() { return !prefs.getString("rx_ip", "").isEmpty(); }
-    private boolean hasSb() { return !prefs.getString("sb_ip", "").isEmpty(); }
-    private boolean hasPi() { return !prefs.getString("pi_ip", "").isEmpty(); }
+    private boolean demo() { return prefs.getBoolean("demo", false); }
+    private boolean hasRx() { return demo() || !prefs.getString("rx_ip", "").isEmpty(); }
+    private boolean hasSb() { return demo() || !prefs.getString("sb_ip", "").isEmpty(); }
+    private boolean hasPi() { return demo() || !prefs.getString("pi_ip", "").isEmpty(); }
+
+    /** Receiver, Soundbar und Timer-Dienst anlegen – im Demo-Modus simuliert. */
+    private void createDevices() {
+        boolean d = demo();
+        rx = d ? new Demo.Receiver() : new OpenWebif(prefs.getString("rx_ip", ""));
+        sony = d ? new Demo.Soundbar() : new SonyAudio(prefs.getString("sb_ip", ""));
+        pi = d ? new Demo.Pi() : new HeimkinoPi(prefs.getString("pi_ip", ""));
+    }
+
+    /** Demo-Modus ein- oder ausschalten (die echte Einrichtung bleibt dabei erhalten). */
+    private void setDemo(boolean on) {
+        prefs.edit().putBoolean("demo", on).putBoolean("setup_done", true).apply();
+        reloadDevices();
+        if (on) toast(T.t("Demo-Modus: Alle Geräte sind nur simuliert."));
+        else if (tvList().isEmpty() && !hasRx() && !hasSb()) showDeviceSetup(false);
+    }
 
     /** Blendet Bereiche für nicht eingerichtete Geräte aus. */
     private void applyConfig() {
         for (View v : rxOnly) v.setVisibility(hasRx() ? View.VISIBLE : View.GONE);
         for (View v : sbOnly) v.setVisibility(hasSb() ? View.VISIBLE : View.GONE);
         for (View v : piOnly) v.setVisibility(hasPi() ? View.VISIBLE : View.GONE);
+        for (View v : demoOnly) v.setVisibility(demo() ? View.VISIBLE : View.GONE);
         if (!hasRx() && navToReceiver) setNavTarget(false);
         capVol.setText(hasSb() ? T.t("Lautstärke (Soundbar)") : T.t("Lautstärke (Fernseher)"));
         capProg.setText(hasRx() ? T.t("Programm (Receiver)") : T.t("Programm (Fernseher)"));
@@ -1487,6 +1504,9 @@ public class MainActivity extends Activity {
         outer.addView(row(52, key(T.t("Einstellungen"), 15, () -> tvKey(TvDriver.KEY_SETTINGS), false),
                 key(T.t("Neu koppeln"), 15, this::repairTv, false)));
         outer.addView(row(52, key(T.t("Geräte einrichten"), 15, () -> showDeviceSetup(false), false)));
+        TextView demoOff = key(T.t("Demo beenden"), 15, () -> setDemo(false), false);
+        demoOff.setTextColor(WARN);
+        outer.addView(only(demoOnly, row(52, demoOff)));
         return scroll(outer);
     }
 
@@ -1523,6 +1543,9 @@ public class MainActivity extends Activity {
         search.setTextColor(0xFFFFFFFF);
         search.setBackground(ripple(ACCENT, dp(16)));
         p.addView(row(50, search));
+        TextView demoBtn = key(T.t("Ohne eigene Geräte: Demo ansehen"), 14, null, false);
+        demoBtn.setOnClickListener(v -> { d.dismiss(); setDemo(true); });
+        p.addView(row(44, demoBtn));
         TextView status = text("", 13, SUB);
         status.setPadding(dp(8), dp(4), dp(8), dp(4));
         p.addView(status);
@@ -1794,9 +1817,7 @@ public class MainActivity extends Activity {
 
     /** Nach Änderung der Geräte: Verbindungen neu aufbauen, Oberfläche anpassen. */
     private void reloadDevices() {
-        rx = new OpenWebif(prefs.getString("rx_ip", ""));
-        sony = new SonyAudio(prefs.getString("sb_ip", ""));
-        pi = new HeimkinoPi(prefs.getString("pi_ip", ""));
+        createDevices();
         TvDriver t = tv;
         if (t != null) tvIo.execute(t::disconnect);
         tv = null;
@@ -1963,7 +1984,9 @@ public class MainActivity extends Activity {
 
     private void setStatus(TextView dot, TextView t, int color, String s) {
         // Bei mehreren Fernsehern: Name statt „Fernseher“, ▾ als Hinweis auf die Auswahl
-        if (t == tvStatus && s.startsWith(T.t("Fernseher")) && multiTv()) {
+        if (t == tvStatus && demo() && s.startsWith(T.t("Fernseher"))) {
+            s = T.t("Demo-Fernseher") + s.substring(T.t("Fernseher").length());
+        } else if (t == tvStatus && s.startsWith(T.t("Fernseher")) && multiTv()) {
             String name = prefs.getString("tv_name", "");
             s = (name.isEmpty() ? T.t("Fernseher") : name) + " ▾" + s.substring(T.t("Fernseher").length());
         }

@@ -12,7 +12,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /** Sony HT-A9 über die Sony Audio Control API (JSON-RPC, Port 10000). */
-final class SonyAudio {
+class SonyAudio {
 
     static final String IN_TV = "extInput:tv", IN_HDMI1 = "extInput:hdmi?port=1", IN_BT = "extInput:btAudio";
 
