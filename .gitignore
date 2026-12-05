@@ -22,3 +22,6 @@ build.ps1
 # IDE
 .idea/
 *.iml
+
+# Store: Rohbilder mit Statusleiste (private Benachrichtigungen)
+store/screenshots/roh/
