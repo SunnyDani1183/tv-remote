@@ -4,6 +4,21 @@ An open-source Android remote for your living room: **Google TV / Android TV** a
 
 *Deutsch weiter unten.*
 
+## Download
+
+**[Download the latest APK](https://github.com/SunnyDani1183/tv-remote/releases/latest/download/TV-Remote.apk)** (Android 11 or newer) · [all releases](https://github.com/SunnyDani1183/tv-remote/releases)
+
+Open the file on your phone and allow your browser to install apps when Android asks. No matching devices? Tap "No devices? Try the demo" on the setup screen.
+
+Feedback and bug reports: [Issues](https://github.com/SunnyDani1183/tv-remote/issues) – please include your receiver/TV model and image (e.g. OpenATV version).
+
+<p>
+<img src="store/screenshots/en-1-controls.png" width="200" alt="Controls">
+<img src="store/screenshots/en-2-channels.png" width="200" alt="Channels">
+<img src="store/screenshots/en-3-epg.png" width="200" alt="EPG">
+<img src="store/screenshots/en-4-sound.png" width="200" alt="Sound">
+</p>
+
 ## Features
 
 - **TV:** D-pad, OK, Back, Home, volume, mute, input, settings, channel +/−, app shortcuts (Netflix, Prime Video, YouTube, Disney+), power on/off (incl. Wake-on-LAN)
@@ -57,6 +72,8 @@ Google TV, Android TV, LG, webOS, Sony, Netflix, Prime Video, YouTube and Disney
 ## Deutsch
 
 Eine quelloffene Android-Fernbedienung fürs Wohnzimmer: Fernseher mit **Google TV / Android TV** und **LG webOS**, **Enigma2-Sat-Receiver** (mit EPG und Aufnahmen) und **Sony-Soundbars** – alles in einer App, **nur im eigenen Heimnetz**. Kein Konto, keine Cloud, keine Werbung, kein Tracking.
+
+**Download:** [Neueste APK herunterladen](https://github.com/SunnyDani1183/tv-remote/releases/latest/download/TV-Remote.apk) (ab Android 11). Datei auf dem Handy öffnen und dem Browser das Installieren erlauben, wenn Android fragt. Ohne passende Geräte: im Einrichtungsbildschirm „Ohne eigene Geräte: Demo ansehen“ antippen. Rückmeldungen und Fehler bitte als [Issue](https://github.com/SunnyDani1183/tv-remote/issues), am besten mit Receiver-/TV-Modell und Image.
 
 **Funktionen:** Steuerkreuz, Lautstärke, Eingang, Apps, Ein/Aus (auch per Wake-on-LAN), mehrere Fernseher umschaltbar, Senderlisten mit Logos und „Jetzt & Danach“, EPG für 7 Tage, Aufnahmen planen und löschen, Soundbar-Klangeinstellungen, automatische Gerätesuche, Deutsch und Englisch.
 
