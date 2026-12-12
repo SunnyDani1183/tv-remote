@@ -1,0 +1,15 @@
+name: "Wunsch oder Idee / Feature request"
+description: "Was fehlt dir in der App? / What is missing?"
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: "Was wünschst du dir? / What would you like?"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: "Für welches Gerät? / For which device?"
+      placeholder: "z. B. Samsung-Fernseher, Dreambox"

@@ -1,0 +1,15 @@
+name: "Rückmeldung oder Frage / Feedback or question"
+description: "Läuft die App bei dir? Hast du eine Frage? / Does the app work for you? Any question?"
+labels: ["question"]
+body:
+  - type: textarea
+    id: feedback
+    attributes:
+      label: "Deine Rückmeldung oder Frage / Your feedback or question"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: "Deine Geräte / Your devices"
+      placeholder: "Receiver, Fernseher, Soundbar"

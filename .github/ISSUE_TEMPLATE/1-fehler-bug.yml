@@ -1,0 +1,33 @@
+name: "Fehler melden / Report a bug"
+description: "Etwas funktioniert nicht / Something does not work"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Deutsch oder Englisch, beides ist willkommen. German or English, both are welcome.
+        **Diese Meldung ist öffentlich:** bitte keine Passwörter, Kopplungscodes oder Adressen. **This report is public:** please no passwords, pairing codes or addresses.
+  - type: textarea
+    id: what
+    attributes:
+      label: "Was passiert? / What happens?"
+      description: "Was hast du getippt, was hast du erwartet? / What did you tap, what did you expect?"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: "Betroffenes Gerät / Affected device"
+      placeholder: "z. B. Vu+ Duo 4K mit OpenATV 7.5, Sony Bravia, LG C2"
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: "Handy und Android-Version / Phone and Android version"
+      placeholder: "z. B. Galaxy S23, Android 15"
+  - type: input
+    id: version
+    attributes:
+      label: "App-Version / App version"
+      placeholder: "z. B. 2.8"
