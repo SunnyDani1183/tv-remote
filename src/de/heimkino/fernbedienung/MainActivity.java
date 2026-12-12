@@ -1504,10 +1504,47 @@ public class MainActivity extends Activity {
         outer.addView(row(52, key(T.t("Einstellungen"), 15, () -> tvKey(TvDriver.KEY_SETTINGS), false),
                 key(T.t("Neu koppeln"), 15, this::repairTv, false)));
         outer.addView(row(52, key(T.t("Geräte einrichten"), 15, () -> showDeviceSetup(false), false)));
+        outer.addView(row(52, key(T.t("Fehler oder Wunsch melden"), 15, this::showFeedback, false)));
         TextView demoOff = key(T.t("Demo beenden"), 15, () -> setDemo(false), false);
         demoOff.setTextColor(WARN);
         outer.addView(only(demoOnly, row(52, demoOff)));
         return scroll(outer);
+    }
+
+    private static final String ISSUE_URL = "https://github.com/SunnyDani1183/tv-remote/issues/new";
+
+    /** Auswahl der Meldung. Die App schickt selbst nichts, sie öffnet nur das Formular im Browser. */
+    private void showFeedback() {
+        LinearLayout v = new LinearLayout(this);
+        v.setOrientation(LinearLayout.VERTICAL);
+        v.setPadding(dp(20), dp(12), dp(20), 0);
+        v.addView(text(T.t("Öffnet ein Formular auf GitHub im Browser (Konto nötig). Deine Meldung ist dort öffentlich. Bei einem Fehler gibt die App dabei ihre Version, das Handymodell und die Android-Version an GitHub weiter. Abgeschickt wird das Formular erst, wenn du es selbst tust."), 14, TXT));
+        AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(T.t("Fehler oder Wunsch melden"))
+                .setNegativeButton(T.t("Abbrechen"), null)
+                .create();
+        v.addView(row(52, key(T.t("Fehler melden"), 15, () -> { d.dismiss(); openIssueForm("1-fehler-bug.yml", true); }, false)));
+        v.addView(row(52, key(T.t("Wunsch oder Idee"), 15, () -> { d.dismiss(); openIssueForm("2-wunsch-idea.yml", false); }, false)));
+        v.addView(row(52, key(T.t("Rückmeldung oder Frage"), 15, () -> { d.dismiss(); openIssueForm("3-rueckmeldung-feedback.yml", false); }, false)));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(v);
+        d.setView(sv);
+        d.show();
+    }
+
+    private void openIssueForm(String template, boolean withDevice) {
+        android.net.Uri.Builder u = android.net.Uri.parse(ISSUE_URL).buildUpon().appendQueryParameter("template", template);
+        if (withDevice) {
+            u.appendQueryParameter("phone", Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE);
+            try {
+                u.appendQueryParameter("version", getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+            } catch (android.content.pm.PackageManager.NameNotFoundException ignored) { }
+        }
+        try {
+            startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, u.build()));
+        } catch (android.content.ActivityNotFoundException e) {
+            toast(T.t("Kein Browser gefunden"));
+        }
     }
 
     private TextView colorKey(int color, int code) {

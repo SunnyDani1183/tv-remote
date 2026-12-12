@@ -171,6 +171,15 @@ public final class T {
         e("Neu koppeln", "Pair again");
         e("Geräte einrichten", "Set up devices");
 
+        // ---- Rückmeldung
+        e("Fehler oder Wunsch melden", "Report a bug or idea");
+        e("Öffnet ein Formular auf GitHub im Browser (Konto nötig). Deine Meldung ist dort öffentlich. Bei einem Fehler gibt die App dabei ihre Version, das Handymodell und die Android-Version an GitHub weiter. Abgeschickt wird das Formular erst, wenn du es selbst tust.",
+                "Opens a form on GitHub in your browser (account required). Your report will be public there. For a bug, the app passes its version, your phone model and the Android version to GitHub. The form is only submitted when you do it yourself.");
+        e("Fehler melden", "Report a bug");
+        e("Wunsch oder Idee", "Feature request");
+        e("Rückmeldung oder Frage", "Feedback or question");
+        e("Kein Browser gefunden", "No browser found");
+
         // ---- Einrichtung
         e("Willkommen!", "Welcome!");
         e("Die App sucht in deinem WLAN nach Fernseher (Google TV oder LG), Enigma2-Receiver und Sony-Soundbar. ",
