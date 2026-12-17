@@ -165,8 +165,9 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 if (tv == null || !host.equals(tvHost) || !type.equals(tvType)) {
-                    tv = "demo".equals(type) ? new Demo.Tv() : "webos".equals(type)
-                            ? new WebOsDriver(host, prefs.getString("webos_key_" + host, ""))
+                    tv = "demo".equals(type) ? new Demo.Tv()
+                            : "webos".equals(type) ? new WebOsDriver(host, prefs.getString(keyPref(type) + host, ""))
+                            : "tizen".equals(type) ? new SamsungDriver(host, prefs.getString(keyPref(type) + host, ""))
                             : new AndroidTvDriver(host, ClientCert.open(getFilesDir()), ClientCert.PW);
                     tvHost = host;
                     tvType = type;
@@ -176,7 +177,7 @@ public class MainActivity extends Activity {
                     public void onPowerState(boolean on) { ui.post(() -> { tvOn = on; updateTvStatus(); }); }
                     public void onVolume(int level, boolean muted) { ui.post(() -> { tvMuted = muted; updateTvStatus(); }); }
                     public void onPairingPrompt() { ui.post(MainActivity.this::showLgPrompt); }
-                    public void onPaired(String key) { prefs.edit().putString("webos_key_" + host, key).apply(); }
+                    public void onPaired(String key) { prefs.edit().putString(keyPref(type) + host, key).apply(); }
                     public void onMacs(List<String> macs) {
                         if (!macs.isEmpty()) prefs.edit().putString("tv_macs_" + host, android.text.TextUtils.join(",", macs)).apply();
                     }
@@ -243,10 +244,14 @@ public class MainActivity extends Activity {
         if (lgPrompt != null) { lgPrompt.dismiss(); lgPrompt = null; }
     }
 
-    /** „Neu koppeln“: Google TV per Code, LG durch Löschen des Schlüssels (fragt dann neu). */
+    /** Prefs-Präfix für den gespeicherten Schlüssel pro Adresse: LG client-key bzw. Samsung-Token. */
+    private static String keyPref(String type) { return "tizen".equals(type) ? "samsung_token_" : "webos_key_"; }
+
+    /** „Neu koppeln“: Google TV per Code, LG/Samsung durch Löschen des Schlüssels (fragt dann neu). */
     private void repairTv() {
-        if ("webos".equals(prefs.getString("tv_type", ""))) {
-            prefs.edit().remove("webos_key_" + prefs.getString("tv_ip", "")).apply();
+        String type = prefs.getString("tv_type", "");
+        if ("webos".equals(type) || "tizen".equals(type)) {
+            prefs.edit().remove(keyPref(type) + prefs.getString("tv_ip", "")).apply();
             TvDriver t = tv;
             tv = null;
             if (t != null) tvIo.execute(t::disconnect);
@@ -421,6 +426,8 @@ public class MainActivity extends Activity {
                         if (channelAdapter != null) channelAdapter.notifyDataSetChanged();
                     }
                 });
+            } catch (OpenWebif.AuthException e) {
+                ui.post(() -> setStatus(rxDot, rxStatus, ERR, T.t("Receiver: Passwort falsch oder fehlt (⚙)")));
             } catch (Exception e) {
                 ui.post(() -> setStatus(rxDot, rxStatus, ERR, T.t("Receiver: nicht erreichbar")));
             }
@@ -1218,7 +1225,7 @@ public class MainActivity extends Activity {
         for (Map<String, Object> t : l) if (oldIp.equals(Json.str(t, "ip"))) t.put("ip", newIp);
         saveTvList(l);
         SharedPreferences.Editor e = prefs.edit().putString("tv_ip", newIp);
-        for (String k : new String[]{"webos_key_", "tv_macs_"}) {
+        for (String k : new String[]{"webos_key_", "samsung_token_", "tv_macs_"}) {
             String v = prefs.getString(k + oldIp, "");
             if (!v.isEmpty()) e.putString(k + newIp, v);
         }
@@ -1257,10 +1264,28 @@ public class MainActivity extends Activity {
     private boolean hasSb() { return demo() || !prefs.getString("sb_ip", "").isEmpty(); }
     private boolean hasPi() { return demo() || !prefs.getString("pi_ip", "").isEmpty(); }
 
+    /** Anmeldung am Receiver (OpenWebif mit Passwort), pro Adresse: {Benutzer, Passwort}, leer = ohne. */
+    private String[] rxAuth(String ip) {
+        Map<String, Object> m = Json.obj(parseOrNull(prefs.getString("rx_auth_" + ip, "")));
+        return new String[]{Json.str(m, "user"), Json.str(m, "pass")};
+    }
+
+    private static Object parseOrNull(String s) {
+        try { return s.isEmpty() ? null : Json.parse(s); } catch (Exception e) { return null; }
+    }
+
+    private void putRxAuth(SharedPreferences.Editor e, String ip, String user, String pass) {
+        if (ip.isEmpty()) return;
+        if (user.isEmpty()) e.remove("rx_auth_" + ip);
+        else e.putString("rx_auth_" + ip, Json.write(Json.map("user", user, "pass", pass)));
+    }
+
     /** Receiver, Soundbar und Timer-Dienst anlegen – im Demo-Modus simuliert. */
     private void createDevices() {
         boolean d = demo();
-        rx = d ? new Demo.Receiver() : new OpenWebif(prefs.getString("rx_ip", ""));
+        String rxIp = prefs.getString("rx_ip", "");
+        String[] cred = rxAuth(rxIp);
+        rx = d ? new Demo.Receiver() : new OpenWebif(rxIp, cred[0], cred[1]);
         sony = d ? new Demo.Soundbar() : new SonyAudio(prefs.getString("sb_ip", ""));
         pi = d ? new Demo.Pi() : new HeimkinoPi(prefs.getString("pi_ip", ""));
     }
@@ -1572,7 +1597,7 @@ public class MainActivity extends Activity {
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setPadding(dp(8), dp(12), dp(8), dp(4));
         p.addView(title);
-        TextView intro = text(T.t("Die App sucht in deinem WLAN nach Fernseher (Google TV oder LG), Enigma2-Receiver und Sony-Soundbar. ")
+        TextView intro = text(T.t("Die App sucht in deinem WLAN nach Fernseher (Google TV, LG oder Samsung), Enigma2-Receiver und Sony-Soundbar. ")
                 + T.t("Wähle danach aus, was du steuern möchtest."), 14, SUB);
         intro.setPadding(dp(8), 0, dp(8), dp(8));
         p.addView(intro);
@@ -1607,6 +1632,7 @@ public class MainActivity extends Activity {
         // Bisherige Zuordnung: Schlüssel = TV-Adresse ("" = ohne Fernseher), Wert = {Receiver, Soundbar, Timer}
         final List<DeviceFinder.Found> found = new ArrayList<>();
         final Map<String, String[]> assign = new HashMap<>();
+        setupCreds.clear();
         for (Map<String, Object> t : tvList())
             assign.put(Json.str(t, "ip"), new String[]{Json.str(t, "rx"), Json.str(t, "sb"), Json.str(t, "pi")});
         if (tvList().isEmpty())
@@ -1625,16 +1651,21 @@ public class MainActivity extends Activity {
         root.addView(scroll(p), new LinearLayout.LayoutParams(-1, -1));
 
         Runnable runSearch = () -> {
-            String prefix = NetScan.ownPrefix();
-            if (prefix == null) { status.setText(T.t("Kein WLAN gefunden. Ist das Handy im Heimnetz?")); return; }
-            status.setText(T.t("Suche in ") + prefix + T.t("0/24 … (ca. 10 Sekunden)"));
+            NetScan.Net hn = NetScan.homeNet(this);
+            if (hn == null) { status.setText(T.t("Kein WLAN gefunden. Ist das Handy im Heimnetz?")); return; }
+            int secs = 10 * hn.prefixes.size() / (hn.prefixes.size() > 1 ? 2 : 1);
+            final String where = hn.reduced
+                    ? T.f("%1$s (Netz %2$s ist sehr groß, nur dieser Teil)", hn.searched, hn.network)
+                    : hn.searched;
+            status.setText(T.f("Suche in %1$s … (ca. %2$d Sekunden)", where, secs));
             search.setEnabled(false);
             net.execute(() -> {
-                List<DeviceFinder.Found> result = DeviceFinder.find(prefix);
+                List<DeviceFinder.Found> result = DeviceFinder.find(hn.prefixes);
                 ui.post(() -> {
                     search.setEnabled(true);
-                    status.setText(result.isEmpty() ? T.t("Nichts gefunden. Sind die Geräte eingeschaltet und im selben WLAN?")
-                            : result.size() + T.t(" Gerät(e) gefunden."));
+                    status.setText(result.isEmpty()
+                            ? T.f("Nichts gefunden in %1$s. Sind die Geräte eingeschaltet und im selben WLAN?", where)
+                            : T.f("%1$d Gerät(e) gefunden in %2$s.", result.size(), where));
                     found.clear();
                     found.addAll(result);
                     List<DeviceFinder.Found> tvs = new ArrayList<>();
@@ -1666,7 +1697,7 @@ public class MainActivity extends Activity {
     }
 
     private static String shortTvName(String found) {
-        return found.replace(" (Google TV)", "").replace(" (webOS)", "").trim();
+        return found.replace(" (Google TV)", "").replace(" (webOS)", "").replace(" (Tizen)", "").trim();
     }
 
     /** Fernseher zum Ankreuzen: gefundene, bereits eingerichtete und je Art „von Hand“. Tag = {typ, ip|manual, name}. */
@@ -1692,7 +1723,7 @@ public class MainActivity extends Activity {
             boolean on = firstBuild || wasChecked.contains(ip);
             box.addView(tvCheck(Json.str(t, "name") + "  ·  " + ip, new String[]{Json.str(t, "type"), ip, Json.str(t, "name")}, on, onChange));
         }
-        for (String[] m : new String[][]{{"androidtv", "Google TV"}, {"webos", "LG"}}) {
+        for (String[] m : new String[][]{{"androidtv", "Google TV"}, {"webos", "LG"}, {"tizen", "Samsung"}}) {
             box.addView(tvCheck(m[1] + T.t(", Adresse von Hand:"), new String[]{m[0], "manual", m[1]}, false, onChange));
             EditText ip = new EditText(this);
             ip.setHint(T.t("IP-Adresse, z. B. 192.168.0.50"));
@@ -1805,7 +1836,20 @@ public class MainActivity extends Activity {
         s.setSelection(sel);
         s.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
-                if (!"?".equals(values.get(pos))) { a[idx] = values.get(pos); return; }
+                if (!"?".equals(values.get(pos))) {
+                    String old = a[idx], now = values.get(pos);
+                    a[idx] = now;
+                    if (DeviceFinder.RECEIVER.equals(cat) && !old.equals(now)) {
+                        // Neue Adresse derselben Box: Anmeldung mitnehmen
+                        String[] oc = creds(old), nc = creds(now);
+                        if (!old.isEmpty() && !now.isEmpty() && !oc[0].isEmpty() && nc[0].isEmpty()) setupCreds.put(now, oc.clone());
+                        boolean needs = false;
+                        for (DeviceFinder.Found f : found) if (f.ip.equals(now) && f.needsAuth) needs = true;
+                        rebuild.run();
+                        if (needs && creds(now)[0].isEmpty()) showRxLogin(now, rebuild);
+                    }
+                    return;
+                }
                 EditText ip = new EditText(MainActivity.this);
                 ip.setHint(T.t("IP-Adresse, z. B. 192.168.0.50"));
                 ip.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -1814,7 +1858,12 @@ public class MainActivity extends Activity {
                         .setView(ip)
                         .setPositiveButton("OK", (dd, w) -> {
                             String v = ip.getText().toString().trim();
-                            if (!v.isEmpty()) a[idx] = v;
+                            if (!v.isEmpty()) {
+                                String[] oc = creds(a[idx]);
+                                if (DeviceFinder.RECEIVER.equals(cat) && !oc[0].isEmpty() && creds(v)[0].isEmpty())
+                                    setupCreds.put(v, oc.clone());   // Adresswechsel: Anmeldung mitnehmen
+                                a[idx] = v;
+                            }
                             rebuild.run();
                         })
                         .setNegativeButton(T.t("Abbrechen"), (dd, w) -> rebuild.run())
@@ -1825,11 +1874,68 @@ public class MainActivity extends Activity {
         });
         r.addView(s, new LinearLayout.LayoutParams(0, dp(44), 1f));
         r.setPadding(0, dp(3), 0, dp(3));
-        return r;
+        if (!DeviceFinder.RECEIVER.equals(cat) || a[idx].isEmpty()) return r;
+
+        // Receiver: Anmeldung (nur nötig, wenn im OpenWebif ein Passwort gesetzt ist)
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(r);
+        final String ip = a[idx];
+        String user = creds(ip)[0];
+        TextView login = text(user.isEmpty() ? T.t("Anmeldung: keine (antippen zum Ändern)") : T.t("Anmeldung: ") + user, 13, ACCENT);
+        login.setPadding(dp(96), dp(2), dp(4), dp(6));
+        login.setOnClickListener(v -> showRxLogin(ip, rebuild));
+        box.addView(login);
+        return box;
+    }
+
+    /** Anmeldedaten pro Receiver-Adresse während der Einrichtung (gespeichert wird erst mit „Speichern“). */
+    private final Map<String, String[]> setupCreds = new HashMap<>();
+
+    private String[] creds(String ip) {
+        if (ip.isEmpty()) return new String[]{"", ""};
+        String[] c = setupCreds.get(ip);
+        return c != null ? c : rxAuth(ip);
+    }
+
+    /** Benutzer und Passwort für den Receiver abfragen (OpenWebif mit Passwortschutz). */
+    private void showRxLogin(String ip, Runnable rebuild) {
+        String[] c = creds(ip);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+        TextView hint = text(T.t("Nur nötig, wenn im OpenWebif des Receivers ein Passwort gesetzt ist (Benutzer meist „root“)."), 14, SUB);
+        EditText user = new EditText(this);
+        user.setHint(T.t("Benutzer"));
+        user.setText(c[0].isEmpty() ? "root" : c[0]);
+        user.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        EditText pass = new EditText(this);
+        pass.setHint(T.t("Passwort"));
+        pass.setText(c[1]);
+        pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        box.addView(hint);
+        box.addView(user);
+        box.addView(pass);
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(T.t("Receiver-Anmeldung") + " · " + ip)
+                .setView(box)
+                .setPositiveButton("OK", (dd, w) -> {
+                    setupCreds.put(ip, new String[]{user.getText().toString().trim(), pass.getText().toString()});
+                    rebuild.run();
+                })
+                .setNeutralButton(T.t("Ohne Anmeldung"), (dd, w) -> {
+                    setupCreds.put(ip, new String[]{"", ""});
+                    rebuild.run();
+                })
+                .setNegativeButton(T.t("Abbrechen"), null)
+                .show();
     }
 
     /** Speichert die Fernseher samt ihrer Geräte; der bisher aktive bleibt aktiv, sonst der erste. */
     private void saveRooms(LinearLayout tvBox, Map<String, String[]> assign) {
+        SharedPreferences.Editor ce = prefs.edit();
+        for (Map.Entry<String, String[]> c : setupCreds.entrySet()) putRxAuth(ce, c.getKey(), c.getValue()[0], c.getValue()[1]);
+        ce.apply();
         List<Map<String, Object>> l = new ArrayList<>();
         Set<String> ips = new HashSet<>();
         for (String[] t : checkedTvs(tvBox)) {

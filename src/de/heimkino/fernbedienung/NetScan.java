@@ -23,7 +23,8 @@ final class NetScan {
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!ni.isUp() || ni.isLoopback()) continue;
                 String name = ni.getName();
-                if (name.startsWith("tun") || name.startsWith("rmnet") || name.startsWith("dummy")) continue;
+                if (name.startsWith("tun") || name.startsWith("rmnet") || name.startsWith("dummy")
+                        || name.startsWith("p2p") || name.startsWith("ap") || name.startsWith("swlan")) continue;
                 for (InetAddress a : Collections.list(ni.getInetAddresses())) {
                     if (a instanceof Inet4Address && a.isSiteLocalAddress()) {
                         String ip = a.getHostAddress();
@@ -33,6 +34,77 @@ final class NetScan {
             }
         } catch (Exception ignored) {}
         return null;
+    }
+
+    /** Das Heimnetz, in dem gesucht wird. */
+    static final class Net {
+        /** Zu durchsuchende /24-Bereiche, z. B. „192.168.0.“. */
+        final List<String> prefixes = new ArrayList<>();
+        /** Das Netz laut Android, z. B. „192.168.0.0/23“. */
+        String network = "";
+        /** Durchsucht wird, z. B. „192.168.0.0/23“ oder nur „192.168.4.0/24“. */
+        String searched = "";
+        /** Das Netz ist größer als /22, durchsucht wird nur das /24 der eigenen Adresse. */
+        boolean reduced;
+    }
+
+    /**
+     * Das WLAN- bzw. LAN-Netz über den ConnectivityManager (Adresse und Präfixlänge aus den LinkProperties).
+     * Wi-Fi Direct (p2p), Hotspot, Mobilfunk und VPN zählen nicht. Rückfall: erste private IPv4-Adresse, /24.
+     */
+    static Net homeNet(android.content.Context ctx) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) ctx.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            List<android.net.Network> nets = new ArrayList<>();
+            if (cm.getActiveNetwork() != null) nets.add(cm.getActiveNetwork());
+            for (android.net.Network n : cm.getAllNetworks()) if (!nets.contains(n)) nets.add(n);
+            for (android.net.Network n : nets) {
+                android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                if (nc == null || nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) continue;
+                if (!nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+                        && !nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)) continue;
+                android.net.LinkProperties lp = cm.getLinkProperties(n);
+                if (lp == null) continue;
+                for (android.net.LinkAddress la : lp.getLinkAddresses()) {
+                    InetAddress a = la.getAddress();
+                    if (a instanceof Inet4Address && a.isSiteLocalAddress()) return netOf(a.getHostAddress(), la.getPrefixLength());
+                }
+            }
+        } catch (Exception ignored) {}
+        String p = ownPrefix();
+        return p == null ? null : netOf(p + "1", 24);
+    }
+
+    /** Bereiche für Adresse und Präfixlänge: bis /22 alles, bei größeren Netzen nur das eigene /24. */
+    static Net netOf(String ip, int prefixLen) {
+        String[] o = ip.split("\\.");
+        int addr = (Integer.parseInt(o[0]) << 24) | (Integer.parseInt(o[1]) << 16) | (Integer.parseInt(o[2]) << 8) | Integer.parseInt(o[3]);
+        Net n = new Net();
+        int len = Math.max(0, Math.min(32, prefixLen));
+        int mask = len == 0 ? 0 : (int) (0xFFFFFFFFL << (32 - len));
+        n.network = dotted(addr & mask) + "/" + len;
+        int own24 = addr & 0xFFFFFF00;
+        if (len >= 24) {
+            n.prefixes.add(prefix24(own24));
+            n.searched = dotted(own24) + "/24";
+        } else if (len >= 22) {
+            int base = addr & mask;
+            for (int i = 0; i < (1 << (24 - len)); i++) n.prefixes.add(prefix24(base + (i << 8)));
+            n.searched = n.network;
+        } else {
+            n.prefixes.add(prefix24(own24));
+            n.searched = dotted(own24) + "/24";
+            n.reduced = true;
+        }
+        return n;
+    }
+
+    private static String dotted(int a) {
+        return ((a >>> 24) & 255) + "." + ((a >>> 16) & 255) + "." + ((a >>> 8) & 255) + "." + (a & 255);
+    }
+
+    private static String prefix24(int a) {
+        return ((a >>> 24) & 255) + "." + ((a >>> 16) & 255) + "." + ((a >>> 8) & 255) + ".";
     }
 
     static String prefixOf(String ip) {
@@ -78,9 +150,15 @@ final class NetScan {
 
     /** Alle Adressen im Netz, bei denen einer der Ports offen ist. Ergebnis: {ip, port}. */
     static List<String[]> scan(String prefix, int[] ports, int timeoutMs) {
-        ExecutorService ex = Executors.newFixedThreadPool(64);
+        return scan(Collections.singletonList(prefix), ports, timeoutMs);
+    }
+
+    /** Wie oben, über mehrere /24-Bereiche (z. B. bei einem /23- oder /22-Netz). */
+    static List<String[]> scan(List<String> prefixes, int[] ports, int timeoutMs) {
+        ExecutorService ex = Executors.newFixedThreadPool(prefixes.size() > 1 ? 128 : 64);
         List<Future<String[]>> fs = new ArrayList<>();
-        for (int i = 1; i <= 254; i++) {
+        for (String prefix : prefixes) for (int i = 0; i <= 255; i++) {
+            if (prefixes.size() == 1 && (i == 0 || i == 255)) continue;   // Netz- und Broadcast-Adresse im /24
             final String ip = prefix + i;
             for (final int port : ports) fs.add(ex.submit(() -> portOpen(ip, port, timeoutMs) ? new String[]{ip, String.valueOf(port)} : null));
         }

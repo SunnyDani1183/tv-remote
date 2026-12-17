@@ -182,8 +182,8 @@ public final class T {
 
         // ---- Einrichtung
         e("Willkommen!", "Welcome!");
-        e("Die App sucht in deinem WLAN nach Fernseher (Google TV oder LG), Enigma2-Receiver und Sony-Soundbar. ",
-                "The app searches your Wi-Fi for TVs (Google TV or LG), Enigma2 receivers and Sony soundbars. ");
+        e("Die App sucht in deinem WLAN nach Fernseher (Google TV, LG oder Samsung), Enigma2-Receiver und Sony-Soundbar. ",
+                "The app searches your Wi-Fi for TVs (Google TV, LG or Samsung), Enigma2 receivers and Sony soundbars. ");
         e("Wähle danach aus, was du steuern möchtest.", "Then choose what you want to control.");
         e("Im Netz suchen", "Search network");
         e("Sat-Receiver", "Satellite receiver");
@@ -221,6 +221,24 @@ public final class T {
 
         // ---- Gerätenamen aus der Suche
         e("LG-Fernseher", "LG TV");
+        e("Samsung-Fernseher", "Samsung TV");
+        e("Passwort nötig", "password required");
+
+        // ---- Suche im richtigen Netz, Receiver mit Passwort (v3.0)
+        e("Suche in %1$s … (ca. %2$d Sekunden)", "Searching %1$s … (about %2$d seconds)");
+        e("%1$s (Netz %2$s ist sehr groß, nur dieser Teil)", "%1$s (network %2$s is very large, only this part)");
+        e("Nichts gefunden in %1$s. Sind die Geräte eingeschaltet und im selben WLAN?",
+                "Nothing found in %1$s. Are the devices switched on and on the same Wi-Fi?");
+        e("%1$d Gerät(e) gefunden in %2$s.", "%1$d device(s) found in %2$s.");
+        e("Receiver: Passwort falsch oder fehlt (⚙)", "Receiver: password wrong or missing (⚙)");
+        e("Anmeldung: keine (antippen zum Ändern)", "Login: none (tap to change)");
+        e("Anmeldung: ", "Login: ");
+        e("Nur nötig, wenn im OpenWebif des Receivers ein Passwort gesetzt ist (Benutzer meist „root“).",
+                "Only needed if a password is set in the receiver's OpenWebif (user is usually \"root\").");
+        e("Benutzer", "User");
+        e("Passwort", "Password");
+        e("Receiver-Anmeldung", "Receiver login");
+        e("Ohne Anmeldung", "No login");
         e("Enigma2-Receiver", "Enigma2 receiver");
     }
 }

@@ -55,9 +55,27 @@ class OpenWebif {
         String name = "", title = "", ref = "";
     }
 
-    private final String base;
+    /** Der Receiver verlangt eine Anmeldung (HTTP 401): Benutzer/Passwort fehlen oder sind falsch. */
+    static final class AuthException extends IOException {
+        AuthException() { super("HTTP 401"); }
+    }
 
-    OpenWebif(String host) { base = "http://" + host; }
+    private final String base;
+    private final String auth;   // Wert für „Authorization“ oder null
+
+    OpenWebif(String host) { this(host, "", ""); }
+
+    /** Mit Anmeldung (OpenWebif mit Passwortschutz); leerer Benutzer = ohne. */
+    OpenWebif(String host, String user, String password) {
+        base = "http://" + host;
+        auth = basicAuth(user, password);
+    }
+
+    static String basicAuth(String user, String password) {
+        if (user == null || user.isEmpty()) return null;
+        return "Basic " + java.util.Base64.getEncoder().encodeToString(
+                (user + ":" + (password == null ? "" : password)).getBytes(StandardCharsets.UTF_8));
+    }
 
     private static String enc(String s) {
         try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; }
@@ -71,6 +89,13 @@ class OpenWebif {
         // Keine Wiederverwendung: Der Receiver schließt ruhende Verbindungen still,
         // eine wiederverwendete tote Verbindung bremst den nächsten Befehl um Sekunden.
         c.setRequestProperty("Connection", "close");
+        if (auth != null) c.setRequestProperty("Authorization", auth);
+        try {
+            if (c.getResponseCode() == 401) throw new AuthException();
+        } catch (IOException e) {
+            c.disconnect();
+            throw e;
+        }
         try (InputStream in = c.getInputStream()) {
             if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
             ByteArrayOutputStream b = new ByteArrayOutputStream();

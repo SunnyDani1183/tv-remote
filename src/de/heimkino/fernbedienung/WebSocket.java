@@ -79,6 +79,9 @@ final class WebSocket implements Closeable {
         }
     }
 
+    /** Lese-Zeitlimit in ms (0 = unbegrenzt); bei Ablauf wirft readText eine SocketTimeoutException. */
+    void setReadTimeout(int ms) throws IOException { sock.setSoTimeout(ms); }
+
     void sendText(String text) throws IOException { send(0x1, text.getBytes(StandardCharsets.UTF_8)); }
 
     private synchronized void send(int opcode, byte[] payload) throws IOException {

@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 
 /**
  * Sucht unterstützte Geräte im Heimnetz:
- * Fernseher (Google TV: Port 6466, LG webOS: Port 3001), Enigma2-Receiver (OpenWebif auf Port 80),
+ * Fernseher (Google TV: Port 6466, LG webOS: Port 3001, Samsung Tizen: Port 8001 mit /api/v2/), Enigma2-Receiver (OpenWebif auf Port 80),
  * Sony-Soundbars (Audio Control API auf Port 10000) und den optionalen Heimkino-Dienst (Pi).
  */
 final class DeviceFinder {
@@ -26,15 +26,21 @@ final class DeviceFinder {
 
     static final class Found {
         final String category, type, ip, name;
-        Found(String category, String type, String ip, String name) {
-            this.category = category; this.type = type; this.ip = ip; this.name = name;
+        /** Receiver mit Passwortschutz (OpenWebif antwortet mit 401). */
+        final boolean needsAuth;
+        Found(String category, String type, String ip, String name) { this(category, type, ip, name, false); }
+        Found(String category, String type, String ip, String name, boolean needsAuth) {
+            this.category = category; this.type = type; this.ip = ip; this.name = name; this.needsAuth = needsAuth;
         }
     }
 
     private DeviceFinder() {}
 
-    static List<Found> find(String prefix) {
-        List<String[]> open = NetScan.scan(prefix, new int[]{6466, 3001, 80, 10000}, 500);
+    static List<Found> find(String prefix) { return find(java.util.Collections.singletonList(prefix)); }
+
+    /** Durchsucht eine oder mehrere /24-Bereiche („192.168.0.“, „192.168.1.“ …). */
+    static List<Found> find(List<String> prefixes) {
+        List<String[]> open = NetScan.scan(prefixes, new int[]{6466, 3001, 8001, 80, 10000}, 500);
         ExecutorService ex = Executors.newFixedThreadPool(16);
         List<Future<Found>> fs = new ArrayList<>();
         for (String[] hit : open) fs.add(ex.submit(() -> identify(hit[0], Integer.parseInt(hit[1]))));
@@ -60,7 +66,36 @@ final class DeviceFinder {
                 }
                 case 3001:
                     return new Found(TV, "webos", ip, T.t("LG-Fernseher") + " (webOS)");
+                case 8001: {
+                    // Samsung Tizen: /api/v2/ liefert Geräte-Infos (Port 8002 ist dieselbe API mit TLS)
+                    Map<String, Object> info = Json.obj(Json.parse(http("http://" + ip + ":8001/api/v2/", null)));
+                    Map<String, Object> dev = Json.obj(info.get("device"));
+                    String os = Json.str(dev, "OS") + " " + Json.str(info, "type") + " " + Json.str(dev, "type");
+                    if (dev.isEmpty() || !os.toLowerCase().matches(".*(tizen|samsung).*")) return null;
+                    String n = Json.str(dev, "name").replace("[TV]", "").trim();
+                    if (n.isEmpty()) n = Json.str(dev, "modelName").trim();
+                    return new Found(TV, "tizen", ip, (n.isEmpty() ? T.t("Samsung-Fernseher") : n) + " (Tizen)");
+                }
                 case 80: {
+                    // OpenWebif mit Passwort: 401 mit „WWW-Authenticate: Basic realm="OpenWebif"“ (Server: TwistedWeb)
+                    try {
+                        HttpURLConnection c = (HttpURLConnection) new URL("http://" + ip + "/api/about").openConnection();
+                        c.setConnectTimeout(1500);
+                        c.setReadTimeout(2500);
+                        c.setRequestProperty("Connection", "close");
+                        try {
+                            if (c.getResponseCode() == 401) {
+                                String wa = String.valueOf(c.getHeaderField("WWW-Authenticate")).toLowerCase();
+                                String server = String.valueOf(c.getHeaderField("Server")).toLowerCase();
+                                if (wa.startsWith("basic") && (wa.contains("openwebif") || server.contains("twisted")))
+                                    return new Found(RECEIVER, "enigma2", ip,
+                                            T.t("Enigma2-Receiver") + " (" + T.t("Passwort nötig") + ")", true);
+                                return null;
+                            }
+                        } finally {
+                            c.disconnect();
+                        }
+                    } catch (Exception ignored) {}
                     try {
                         Map<String, Object> about = Json.obj(Json.parse(http("http://" + ip + "/api/about", null)));
                         Map<String, Object> info = Json.obj(about.get("info"));
@@ -93,7 +128,7 @@ final class DeviceFinder {
         }
     }
 
-    private static String http(String url, String postJson) throws Exception {
+    static String http(String url, String postJson) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(1500);
         c.setReadTimeout(2500);
