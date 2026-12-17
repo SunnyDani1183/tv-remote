@@ -1,6 +1,6 @@
 # TV Remote / Fernbedienung
 
-An open-source Android remote for your living room: **Google TV / Android TV** and **LG webOS** TVs, **Enigma2 satellite receivers** (with EPG and recordings) and **Sony soundbars** – all in one app, working **only inside your home network**. No account, no cloud, no ads, no tracking.
+An open-source Android remote for your living room: **Google TV / Android TV**, **LG webOS** and **Samsung Tizen** (beta) TVs, **Enigma2 satellite receivers** (with EPG and recordings) and **Sony soundbars** – all in one app, working **only inside your home network**. No account, no cloud, no ads, no tracking.
 
 *Deutsch weiter unten.*
 
@@ -34,7 +34,8 @@ Feedback and bug reports: [Issues](https://github.com/SunnyDani1183/tv-remote/is
 |---|---|---|
 | TV | Google TV / Android TV (e.g. TCL, Sony Bravia, Philips Android, Xiaomi, Chromecast with Google TV) | Android TV Remote protocol v2 (pairing code shown on the TV) |
 | TV | LG webOS (tested: OLED CX, webOS 5) | LG SSAP over WebSocket (confirm once on the TV) |
-| Receiver | Enigma2 boxes with OpenWebif (Vu+, Dreambox, Gigablue, Octagon, Zgemma, …) | OpenWebif HTTP API |
+| TV | Samsung Tizen, about 2016 and newer (**beta, not yet tested on a real TV** – feedback welcome) | Samsung remote WebSocket API (confirm once on the TV) |
+| Receiver | Enigma2 boxes with OpenWebif (Vu+, Dreambox, Gigablue, Octagon, Zgemma, …), also with OpenWebif password | OpenWebif HTTP API |
 | Soundbar | Sony soundbars with the Audio Control API (tested: HT-A9) | Sony Audio Control API |
 
 ## Build
@@ -65,13 +66,13 @@ The app talks only to devices in your local network and sends no data to the dev
 
 GPL-3.0 – see [LICENSE](LICENSE).
 
-Google TV, Android TV, LG, webOS, Sony, Netflix, Prime Video, YouTube and Disney+ are trademarks of their respective owners. This project is not affiliated with or endorsed by them.
+Google TV, Android TV, LG, webOS, Samsung, Tizen, Sony, Netflix, Prime Video, YouTube and Disney+ are trademarks of their respective owners. This project is not affiliated with or endorsed by them.
 
 ---
 
 ## Deutsch
 
-Eine quelloffene Android-Fernbedienung fürs Wohnzimmer: Fernseher mit **Google TV / Android TV** und **LG webOS**, **Enigma2-Sat-Receiver** (mit EPG und Aufnahmen) und **Sony-Soundbars** – alles in einer App, **nur im eigenen Heimnetz**. Kein Konto, keine Cloud, keine Werbung, kein Tracking.
+Eine quelloffene Android-Fernbedienung fürs Wohnzimmer: Fernseher mit **Google TV / Android TV**, **LG webOS** und **Samsung Tizen** (Beta, noch nicht am echten Gerät getestet), **Enigma2-Sat-Receiver** (mit EPG und Aufnahmen) und **Sony-Soundbars** – alles in einer App, **nur im eigenen Heimnetz**. Kein Konto, keine Cloud, keine Werbung, kein Tracking.
 
 **Download:** [Neueste APK herunterladen](https://github.com/SunnyDani1183/tv-remote/releases/latest/download/TV-Remote.apk) (ab Android 11). Datei auf dem Handy öffnen und dem Browser das Installieren erlauben, wenn Android fragt. Ohne passende Geräte: im Einrichtungsbildschirm „Ohne eigene Geräte: Demo ansehen“ antippen. Rückmeldungen und Fehler bitte als [Issue](https://github.com/SunnyDani1183/tv-remote/issues), am besten mit Receiver-/TV-Modell und Image.
 
