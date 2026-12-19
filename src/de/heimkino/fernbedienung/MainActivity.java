@@ -1183,7 +1183,7 @@ public class MainActivity extends Activity {
         SharedPreferences.Editor e = prefs.edit()
                 .putString("tv_type", t == null ? "" : Json.str(t, "type"))
                 .putString("tv_ip", t == null ? "" : Json.str(t, "ip"))
-                .putString("tv_name", t == null ? "" : Json.str(t, "name"));
+                .putString("tv_name", t == null ? "" : DeviceFinder.unescape(Json.str(t, "name")));
         if (t != null) {
             e.putString("rx_ip", Json.str(t, "rx")).putString("sb_ip", Json.str(t, "sb")).putString("pi_ip", Json.str(t, "pi"));
         }
@@ -1242,7 +1242,7 @@ public class MainActivity extends Activity {
         String[] names = new String[l.size()];
         int active = 0;
         for (int i = 0; i < l.size(); i++) {
-            names[i] = Json.str(l.get(i), "name");
+            names[i] = DeviceFinder.unescape(Json.str(l.get(i), "name"));
             if (Json.str(l.get(i), "ip").equals(prefs.getString("tv_ip", ""))) active = i;
         }
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
@@ -1721,7 +1721,7 @@ public class MainActivity extends Activity {
             String ip = Json.str(t, "ip");
             if (shown.contains(ip)) continue;
             boolean on = firstBuild || wasChecked.contains(ip);
-            box.addView(tvCheck(Json.str(t, "name") + "  ·  " + ip, new String[]{Json.str(t, "type"), ip, Json.str(t, "name")}, on, onChange));
+            box.addView(tvCheck(DeviceFinder.unescape(Json.str(t, "name")) + "  ·  " + ip, new String[]{Json.str(t, "type"), ip, DeviceFinder.unescape(Json.str(t, "name"))}, on, onChange));
         }
         for (String[] m : new String[][]{{"androidtv", "Google TV"}, {"webos", "LG"}, {"tizen", "Samsung"}}) {
             box.addView(tvCheck(m[1] + T.t(", Adresse von Hand:"), new String[]{m[0], "manual", m[1]}, false, onChange));

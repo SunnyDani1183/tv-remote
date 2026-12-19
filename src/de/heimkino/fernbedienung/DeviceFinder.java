@@ -30,11 +30,37 @@ final class DeviceFinder {
         final boolean needsAuth;
         Found(String category, String type, String ip, String name) { this(category, type, ip, name, false); }
         Found(String category, String type, String ip, String name, boolean needsAuth) {
-            this.category = category; this.type = type; this.ip = ip; this.name = name; this.needsAuth = needsAuth;
+            this.category = category; this.type = type; this.ip = ip; this.name = unescape(name); this.needsAuth = needsAuth;
         }
     }
 
     private DeviceFinder() {}
+
+    /**
+     * Löst HTML-Entities in Gerätenamen auf: Samsung liefert z. B. „65&amp;quot; Neo QLED“ statt „65" Neo QLED“.
+     * Ohne Android-Klassen, damit die PC-Tests die Suche weiter nutzen können.
+     */
+    static String unescape(String s) {
+        if (s == null || s.indexOf('&') < 0) return s;
+        Matcher m = Pattern.compile("&(#x[0-9a-fA-F]+|#[0-9]+|quot|apos|amp|lt|gt|nbsp);").matcher(s);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            String e = m.group(1), r;
+            if (e.startsWith("#x")) r = new String(Character.toChars(Integer.parseInt(e.substring(2), 16)));
+            else if (e.startsWith("#")) r = new String(Character.toChars(Integer.parseInt(e.substring(1))));
+            else switch (e) {
+                case "quot": r = "\""; break;
+                case "apos": r = "'"; break;
+                case "amp": r = "&"; break;
+                case "lt": r = "<"; break;
+                case "gt": r = ">"; break;
+                default: r = " ";
+            }
+            m.appendReplacement(out, Matcher.quoteReplacement(r));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
 
     static List<Found> find(String prefix) { return find(java.util.Collections.singletonList(prefix)); }
 
