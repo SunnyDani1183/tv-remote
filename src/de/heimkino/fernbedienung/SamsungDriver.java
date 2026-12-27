@@ -16,7 +16,7 @@ import java.util.concurrent.CountDownLatch;
  * Beim ersten Verbinden fragt der Fernseher, ob die App ihn steuern darf; danach liefert er einen Token,
  * mit dem es ohne Nachfrage geht (pro Adresse gespeichert, wie der LG-Schlüssel).
  * Geräte-Infos (MAC, PowerState) und App-Start über die REST-Schnittstelle auf Port 8001.
- * Nicht an einem echten Samsung getestet (kein Testgerät).
+ * Lief bei einem Tester aus dem Forum (Neo QLED QN90F).
  */
 final class SamsungDriver implements TvDriver {
     private static final String NAME = Base64.getEncoder().encodeToString("TV Remote".getBytes(StandardCharsets.UTF_8));

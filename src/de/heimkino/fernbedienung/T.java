@@ -230,6 +230,23 @@ public final class T {
         e("Nichts gefunden in %1$s. Sind die Geräte eingeschaltet und im selben WLAN?",
                 "Nothing found in %1$s. Are the devices switched on and on the same Wi-Fi?");
         e("%1$d Gerät(e) gefunden in %2$s.", "%1$d device(s) found in %2$s.");
+        e("%1$s: Port %2$d offen, aber nicht erkannt (%3$s)", "%1$s: port %2$d open, but not recognised (%3$s)");
+        e("andere Antwort", "different response");
+
+        // ---- Live-TV
+        e("Live ansehen", "Watch live");
+        e("Live-TV gibt es im Demo-Modus nicht.", "Live TV is not available in demo mode.");
+        e("Der Player läuft auf diesem Handy nicht.", "The player does not run on this phone.");
+        e("Nochmal versuchen", "Try again");
+        e("Der Receiver verlangt eine Anmeldung. Bitte Benutzer und Passwort unter ⚙ prüfen.",
+                "The receiver requires a login. Please check user and password under ⚙.");
+        e("Kein Empfang. Mögliche Gründe:\n• Receiver aus oder nicht erreichbar (unterwegs: WireGuard an?)\n• kein freier Tuner, z. B. wegen einer Aufnahme\n• Sender verschlüsselt oder gerade ohne Programm",
+                "No signal. Possible reasons:\n• Receiver off or not reachable (away from home: WireGuard on?)\n• no free tuner, e.g. because of a recording\n• channel encrypted or currently off air");
+
+        e("VPN ist aktiv. Falls ein Gerät sich nicht verbindet, VPN kurz ausschalten.",
+                "A VPN is active. If a device does not connect, switch the VPN off briefly.");
+        e("VPN ist aktiv, die Suche läuft durch das VPN. Fehlt ein Gerät, VPN kurz ausschalten und neu suchen.",
+                "A VPN is active and the search runs through it. If a device is missing, switch the VPN off briefly and search again.");
         e("Receiver: Passwort falsch oder fehlt (⚙)", "Receiver: password wrong or missing (⚙)");
         e("Anmeldung: keine (antippen zum Ändern)", "Login: none (tap to change)");
         e("Anmeldung: ", "Login: ");

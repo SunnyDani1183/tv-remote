@@ -514,6 +514,17 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** „Live ansehen“: Sender auf dem Handy abspielen. Der Receiver schaltet dabei nicht um. */
+    private void watchLive(OpenWebif.Channel c) {
+        if (demo()) { toast(T.t("Live-TV gibt es im Demo-Modus nicht.")); return; }
+        String ip = prefs.getString("rx_ip", "");
+        startActivity(new android.content.Intent(this, PlayerActivity.class)
+                .putExtra(PlayerActivity.EXTRA_URL, OpenWebif.streamUrl(ip, c.ref))
+                .putExtra(PlayerActivity.EXTRA_NAME, c.name)
+                .putExtra(PlayerActivity.EXTRA_INFO, c.now)
+                .putExtra(PlayerActivity.EXTRA_RX_IP, ip));
+    }
+
     private void loadPicon(ImageView iv, String ref) {
         iv.setTag(ref);
         Bitmap cached = picons.get(ref);
@@ -1265,7 +1276,9 @@ public class MainActivity extends Activity {
     private boolean hasPi() { return demo() || !prefs.getString("pi_ip", "").isEmpty(); }
 
     /** Anmeldung am Receiver (OpenWebif mit Passwort), pro Adresse: {Benutzer, Passwort}, leer = ohne. */
-    private String[] rxAuth(String ip) {
+    private String[] rxAuth(String ip) { return rxAuth(prefs, ip); }
+
+    static String[] rxAuth(SharedPreferences prefs, String ip) {
         Map<String, Object> m = Json.obj(parseOrNull(prefs.getString("rx_auth_" + ip, "")));
         return new String[]{Json.str(m, "user"), Json.str(m, "pass")};
     }
@@ -1653,19 +1666,26 @@ public class MainActivity extends Activity {
         Runnable runSearch = () -> {
             NetScan.Net hn = NetScan.homeNet(this);
             if (hn == null) { status.setText(T.t("Kein WLAN gefunden. Ist das Handy im Heimnetz?")); return; }
-            int secs = 10 * hn.prefixes.size() / (hn.prefixes.size() > 1 ? 2 : 1);
+            int secs = hn.prefixes.size() > 1 ? 14 * hn.prefixes.size() : 27;
             final String where = hn.reduced
                     ? T.f("%1$s (Netz %2$s ist sehr groß, nur dieser Teil)", hn.searched, hn.network)
                     : hn.searched;
             status.setText(T.f("Suche in %1$s … (ca. %2$d Sekunden)", where, secs));
             search.setEnabled(false);
             net.execute(() -> {
-                List<DeviceFinder.Found> result = DeviceFinder.find(hn.prefixes);
+                // Fest übers WLAN suchen, auch wenn ein VPN aktiv ist (außer das VPN verbietet es)
+                boolean bound = hn.link != null && NetScan.canBind(hn.link);
+                List<String> notes = new ArrayList<>();
+                List<DeviceFinder.Found> result = DeviceFinder.find(hn.prefixes, bound ? hn.link : null, notes);
+                if (hn.vpn) notes.add(0, bound
+                        ? T.t("VPN ist aktiv. Falls ein Gerät sich nicht verbindet, VPN kurz ausschalten.")
+                        : T.t("VPN ist aktiv, die Suche läuft durch das VPN. Fehlt ein Gerät, VPN kurz ausschalten und neu suchen."));
+                String extra = notes.isEmpty() ? "" : "\n" + android.text.TextUtils.join("\n", notes);
                 ui.post(() -> {
                     search.setEnabled(true);
-                    status.setText(result.isEmpty()
+                    status.setText((result.isEmpty()
                             ? T.f("Nichts gefunden in %1$s. Sind die Geräte eingeschaltet und im selben WLAN?", where)
-                            : T.f("%1$d Gerät(e) gefunden in %2$s.", result.size(), where));
+                            : T.f("%1$d Gerät(e) gefunden in %2$s.", result.size(), where)) + extra);
                     found.clear();
                     found.addAll(result);
                     List<DeviceFinder.Found> tvs = new ArrayList<>();
@@ -2031,6 +2051,15 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(dp(54), dp(44));
                 el.leftMargin = dp(8);
                 rowView.addView(epg, el);
+                // Live ansehen: ebenfalls ohne den Zeilenklick
+                TextView live = text("▶", 17, ACCENT);
+                live.setGravity(Gravity.CENTER);
+                live.setContentDescription(T.t("Live ansehen"));
+                live.setFocusable(false);
+                live.setBackground(ripple(BTN, dp(12)));
+                LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(dp(46), dp(44));
+                vl.leftMargin = dp(6);
+                rowView.addView(live, vl);
                 rowView.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1, dp(92)));
             }
             OpenWebif.Channel c = channels.get(pos);
@@ -2044,6 +2073,10 @@ public class MainActivity extends Activity {
             epg.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 showEpg(c);
+            });
+            rowView.getChildAt(3).setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                watchLive(c);
             });
             boolean cur = c.ref.equals(currentRef);
             name.setText(c.name);

@@ -17,8 +17,10 @@ android {
         applicationId = 'io.github.sunnydani1183.tvremote'
         minSdk = 30
         targetSdk = 36
-        versionCode = 19
-        versionName = '3.0.1'
+        versionCode = 20
+        versionName = '3.1.0-beta1'
+        // libVLC ist groß (ca. 24 MB je Bauart): nur für aktuelle 64-Bit-Handys
+        ndk { abiFilters 'arm64-v8a' }
     }
 
     // Bisheriger Aufbau: Quellen in src/, Ressourcen in res/, Manifest im Projektordner
@@ -49,6 +51,9 @@ android {
         }
     }
 
+    // Bibliotheken komprimiert ablegen, damit die APK klein bleibt
+    packaging { jniLibs { useLegacyPackaging = true } }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -58,4 +63,9 @@ android {
         abortOnError = false
         checkReleaseBuilds = false
     }
+}
+
+dependencies {
+    // Player für Live-TV (LGPL 2.1): kann MPEG-2, MP2 und AC3 auch ohne passende Decoder im Handy
+    implementation 'org.videolan.android:libvlc-all:3.7.8'
 }

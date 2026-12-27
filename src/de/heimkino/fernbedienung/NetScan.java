@@ -46,6 +46,33 @@ final class NetScan {
         String searched = "";
         /** Das Netz ist größer als /22, durchsucht wird nur das /24 der eigenen Adresse. */
         boolean reduced;
+        /** Bindet die Suche ans WLAN/LAN, oder null (Netz nur geraten). */
+        Link link;
+        /** Für diese App ist gerade ein VPN aktiv. */
+        boolean vpn;
+    }
+
+    /** Verbindungen fest über ein bestimmtes Netz (ohne Android-Klassen, damit die PC-Tests weiter laufen). */
+    interface Link {
+        void bind(Socket s) throws IOException;
+        java.net.URLConnection open(java.net.URL u) throws IOException;
+    }
+
+    /** Ob Android das Binden erlaubt (manche VPNs verbieten es). */
+    static boolean canBind(Link link) {
+        try (Socket s = new Socket()) {
+            link.bind(s);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static Link linkOf(android.net.Network n) {
+        return new Link() {
+            public void bind(Socket s) throws IOException { n.bindSocket(s); }
+            public java.net.URLConnection open(java.net.URL u) throws IOException { return n.openConnection(u); }
+        };
     }
 
     /**
@@ -53,11 +80,14 @@ final class NetScan {
      * Wi-Fi Direct (p2p), Hotspot, Mobilfunk und VPN zählen nicht. Rückfall: erste private IPv4-Adresse, /24.
      */
     static Net homeNet(android.content.Context ctx) {
+        boolean vpn = false;
         try {
             android.net.ConnectivityManager cm = (android.net.ConnectivityManager) ctx.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
             List<android.net.Network> nets = new ArrayList<>();
             if (cm.getActiveNetwork() != null) nets.add(cm.getActiveNetwork());
             for (android.net.Network n : cm.getAllNetworks()) if (!nets.contains(n)) nets.add(n);
+            android.net.NetworkCapabilities active = cm.getActiveNetwork() == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
+            vpn = active != null && active.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN);
             for (android.net.Network n : nets) {
                 android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
                 if (nc == null || nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) continue;
@@ -67,12 +97,20 @@ final class NetScan {
                 if (lp == null) continue;
                 for (android.net.LinkAddress la : lp.getLinkAddresses()) {
                     InetAddress a = la.getAddress();
-                    if (a instanceof Inet4Address && a.isSiteLocalAddress()) return netOf(a.getHostAddress(), la.getPrefixLength());
+                    if (a instanceof Inet4Address && a.isSiteLocalAddress()) {
+                        Net r = netOf(a.getHostAddress(), la.getPrefixLength());
+                        r.link = linkOf(n);
+                        r.vpn = vpn;
+                        return r;
+                    }
                 }
             }
         } catch (Exception ignored) {}
         String p = ownPrefix();
-        return p == null ? null : netOf(p + "1", 24);
+        if (p == null) return null;
+        Net r = netOf(p + "1", 24);
+        r.vpn = vpn;
+        return r;
     }
 
     /** Bereiche für Adresse und Präfixlänge: bis /22 alles, bei größeren Netzen nur das eigene /24. */
@@ -139,8 +177,9 @@ final class NetScan {
         } catch (Exception ignored) {}
     }
 
-    static boolean portOpen(String ip, int port, int timeoutMs) {
+    static boolean portOpen(String ip, int port, int timeoutMs, Link link) {
         try (Socket s = new Socket()) {
+            if (link != null) link.bind(s);
             s.connect(new InetSocketAddress(ip, port), timeoutMs);
             return true;
         } catch (IOException e) {
@@ -155,12 +194,18 @@ final class NetScan {
 
     /** Wie oben, über mehrere /24-Bereiche (z. B. bei einem /23- oder /22-Netz). */
     static List<String[]> scan(List<String> prefixes, int[] ports, int timeoutMs) {
-        ExecutorService ex = Executors.newFixedThreadPool(prefixes.size() > 1 ? 128 : 64);
+        return scan(prefixes, ports, timeoutMs, null, Collections.emptySet());
+    }
+
+    /** Wie oben, über das Netz link (null = Standard) und ohne die Adressen in skip. */
+    static List<String[]> scan(List<String> prefixes, int[] ports, int timeoutMs, Link link, java.util.Set<String> skip) {
+        ExecutorService ex = Executors.newFixedThreadPool(prefixes.size() > 1 || timeoutMs > 1000 ? 128 : 64);
         List<Future<String[]>> fs = new ArrayList<>();
         for (String prefix : prefixes) for (int i = 0; i <= 255; i++) {
             if (prefixes.size() == 1 && (i == 0 || i == 255)) continue;   // Netz- und Broadcast-Adresse im /24
             final String ip = prefix + i;
-            for (final int port : ports) fs.add(ex.submit(() -> portOpen(ip, port, timeoutMs) ? new String[]{ip, String.valueOf(port)} : null));
+            if (skip.contains(ip)) continue;
+            for (final int port : ports) fs.add(ex.submit(() -> portOpen(ip, port, timeoutMs, link) ? new String[]{ip, String.valueOf(port)} : null));
         }
         List<String[]> r = new ArrayList<>();
         for (Future<String[]> f : fs) {

@@ -223,6 +223,12 @@ class OpenWebif {
         if (!r.optBoolean("result")) throw new Exception(r.optString("message", "Aufnahme konnte nicht gelöscht werden"));
     }
 
+    /** Adresse des Live-Streams (Enigma2-Streamserver, Port 8001). Ohne Anmeldedaten. */
+    static String streamUrl(String host, String ref) {
+        return "http://" + host.replaceFirst(":\\d+$", "") + ":8001/"
+                + enc(ref).replace("%3A", ":").replace("+", "%20");
+    }
+
     static String piconPath(String ref) {
         String r = ref;
         while (r.endsWith(":")) r = r.substring(0, r.length() - 1);
