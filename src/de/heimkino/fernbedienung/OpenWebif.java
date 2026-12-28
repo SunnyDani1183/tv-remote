@@ -121,6 +121,12 @@ class OpenWebif {
         get("/api/zap?sRef=" + enc(ref));
     }
 
+    /** Sendungstitel. Fehlen die Programmdaten, meldet OpenWebif je nach Version „N/A“ oder „None“: dann leer. */
+    private static String title(JSONObject o) {
+        String t = o.optString("title").trim();
+        return "N/A".equals(t) || "None".equals(t) ? "" : t;
+    }
+
     Current current() throws Exception {
         Current r = new Current();
         r.standby = get("/api/powerstate").optBoolean("instandby");
@@ -129,7 +135,7 @@ class OpenWebif {
             JSONObject info = j.optJSONObject("info");
             JSONObject now = j.optJSONObject("now");
             if (info != null) { r.name = info.optString("name"); r.ref = info.optString("ref"); }
-            if (now != null) r.title = now.optString("title");
+            if (now != null) r.title = title(now);
         }
         return r;
     }
@@ -163,8 +169,8 @@ class OpenWebif {
             if (ev != null) for (int i = 0; i < ev.length(); i++) {
                 JSONObject e = ev.getJSONObject(i);
                 Channel c = byRef.get(e.optString("sref"));
-                String title = e.optString("title");
-                if (c == null || title.isEmpty() || "None".equals(title)) continue;
+                String title = title(e);
+                if (c == null || title.isEmpty()) continue;
                 long begin = e.optLong("begin_timestamp");
                 if (c.now.isEmpty()) {
                     c.now = title; c.nowBegin = begin; c.nowDur = e.optInt("duration_sec");
@@ -184,13 +190,13 @@ class OpenWebif {
             Event e = new Event();
             e.id = o.optInt("id");
             e.ref = o.optString("sref", ref);
-            e.title = o.optString("title");
+            e.title = title(o);
             e.shortdesc = o.optString("shortdesc");
             e.longdesc = o.optString("longdesc");
             e.genre = o.optString("genre");
             e.begin = o.optLong("begin_timestamp");
             e.dur = o.optInt("duration_sec");
-            if (!e.title.isEmpty() && !"None".equals(e.title)) r.add(e);
+            if (!e.title.isEmpty()) r.add(e);
         }
         return r;
     }
