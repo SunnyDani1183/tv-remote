@@ -8,7 +8,7 @@ An open-source Android remote for your living room: **Google TV / Android TV**, 
 
 **[Download the latest APK](https://github.com/SunnyDani1183/tv-remote/releases/latest/download/TV-Remote.apk)** (Android 11 or newer) · [all releases](https://github.com/SunnyDani1183/tv-remote/releases)
 
-**Beta with live TV:** version 3.1.0-beta1 can play the channels of your Enigma2 receiver on the phone. You find it as a pre-release under [all releases](https://github.com/SunnyDani1183/tv-remote/releases) (64-bit ARM phones only, about 28 MB).
+**Beta with live TV:** version 3.1.0-beta2 can play the channels of your Enigma2 receiver on the phone. You find it as a pre-release under [all releases](https://github.com/SunnyDani1183/tv-remote/releases) (64-bit ARM phones only, about 28 MB).
 
 Open the file on your phone and allow your browser to install apps when Android asks. No matching devices? Tap "No devices? Try the demo" on the setup screen.
 
@@ -81,7 +81,7 @@ Eine quelloffene Android-Fernbedienung fürs Wohnzimmer: Fernseher mit **Google 
 
 **Download:** [Neueste APK herunterladen](https://github.com/SunnyDani1183/tv-remote/releases/latest/download/TV-Remote.apk) (ab Android 11). Datei auf dem Handy öffnen und dem Browser das Installieren erlauben, wenn Android fragt. Ohne passende Geräte: im Einrichtungsbildschirm „Ohne eigene Geräte: Demo ansehen“ antippen. Rückmeldungen und Fehler bitte als [Issue](https://github.com/SunnyDani1183/tv-remote/issues), am besten mit Receiver-/TV-Modell und Image.
 
-**Beta mit Live-TV:** Version 3.1.0-beta1 spielt die Sender deines Enigma2-Receivers auf dem Handy ab: in der Senderliste auf ▶ tippen, der Fernseher schaltet dabei nicht um. Nötig ist ein freier Tuner. Unterwegs geht es über ein eigenes VPN ins Heimnetz (z. B. WireGuard), HD braucht rund 15 Mbit/s oder mehr. Die Beta steht als Vorabversion unter [Releases](https://github.com/SunnyDani1183/tv-remote/releases) (nur 64-Bit-ARM-Handys, ca. 28 MB).
+**Beta mit Live-TV:** Version 3.1.0-beta2 spielt die Sender deines Enigma2-Receivers auf dem Handy ab: in der Senderliste auf ▶ tippen, der Fernseher schaltet dabei nicht um. Nötig ist ein freier Tuner. Unterwegs geht es über ein eigenes VPN ins Heimnetz (z. B. WireGuard), HD braucht rund 15 Mbit/s oder mehr. Die Beta steht als Vorabversion unter [Releases](https://github.com/SunnyDani1183/tv-remote/releases) (nur 64-Bit-ARM-Handys, ca. 28 MB).
 
 **Funktionen:** Steuerkreuz, Lautstärke, Eingang, Apps, Ein/Aus (auch per Wake-on-LAN), mehrere Fernseher umschaltbar, Senderlisten mit Logos und „Jetzt & Danach“, EPG für 7 Tage, Aufnahmen planen und löschen, Soundbar-Klangeinstellungen, automatische Gerätesuche, Deutsch und Englisch.
 
